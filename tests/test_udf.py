@@ -100,3 +100,13 @@ def test_substep_must_divide_slot():
 def test_udf_does_not_depend_on_substep():
     # The per-step integral is exact, so the sub-step only sets time resolution.
     assert np.allclose(make(substep_minutes=15).values, make(substep_minutes=1).values)
+
+
+def test_endpoint_bounds_need_small_steps():
+    # Probabilities are not monotone within a coarse 15-min step here, so the paper's
+    # endpoint upper bound falls below the exact UDF; refining the grid restores it.
+    u = StationUDF(5, [33.4], [43.3], substep_minutes=15)
+    _, ub_coarse = u.bounds()
+    assert (ub_coarse < u.values - 1e-6).any()
+    lb, ub = u.bounds(refine=30)
+    assert np.all(lb <= u.values + 1e-9) and np.all(u.values <= ub + 1e-9)

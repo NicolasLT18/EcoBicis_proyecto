@@ -35,11 +35,11 @@ import pandas as pd
 
 from .data import cargar_capacidades, cargar_viajes_raw, limpiar_viajes
 
-KIND_PICKUP, KIND_RETURN, KIND_REMOVAL, KIND_DELIVERY, KIND_APPEAR = range(5)
+KIND_PICKUP, KIND_RETURN, KIND_REMOVAL, KIND_DELIVERY, KIND_APPEAR, KIND_RETIRE = range(6)
 KIND_COLUMNS = {KIND_PICKUP: "pickups", KIND_RETURN: "returns", KIND_REMOVAL: "removals",
-                KIND_DELIVERY: "deliveries", KIND_APPEAR: "appears"}
+                KIND_DELIVERY: "deliveries", KIND_APPEAR: "appears", KIND_RETIRE: "retirements"}
 # At equal timestamps, process bikes leaving before bikes arriving.
-_TIE_ORDER = {KIND_PICKUP: 0, KIND_REMOVAL: 1, KIND_RETURN: 2, KIND_DELIVERY: 3, KIND_APPEAR: 4}
+_TIE_ORDER = {KIND_PICKUP: 0, KIND_REMOVAL: 1, KIND_RETIRE: 1, KIND_RETURN: 2, KIND_DELIVERY: 3, KIND_APPEAR: 4}
 
 
 @dataclass
@@ -109,11 +109,21 @@ def extract_moves(trips: pd.DataFrame, offset_max_hours: float = 2.0) -> pd.Data
 # Reconstruction
 # ---------------------------------------------------------------------------
 
-def _first_appearances(trips: pd.DataFrame, start: pd.Timestamp, appear_lead: pd.Timedelta):
-    """Bikes present at the start, and bikes that enter service later (new / back from repair)."""
+def _first_appearances(trips: pd.DataFrame, start: pd.Timestamp, appear_lead: pd.Timedelta,
+                       capacity: pd.Series | None = None):
+    """Bikes present at the start, and bikes that enter service later (new / back from repair).
+
+    A bike whose first pickup is on the first day counts as docked there at the start,
+    up to the station's capacity (earliest first pickups first). The rest, like bikes
+    first seen on later days, are placed `appear_lead` before their first pickup.
+    """
     first = trips.groupby("bike", sort=False).head(1)
-    first = first[first["pickup_at"] >= start]
-    at_start = first["pickup_at"] < start + pd.Timedelta(days=1)
+    first = first[first["pickup_at"] >= start].sort_values("pickup_at")
+    at_start = (first["pickup_at"] < start + pd.Timedelta(days=1)).to_numpy().copy()
+    if capacity is not None:
+        rank = first.groupby("from_station").cumcount().to_numpy()
+        cap = first["from_station"].map(capacity).fillna(np.inf).to_numpy()
+        at_start = at_start & (rank < cap)
     initial = first.loc[at_start, "from_station"].value_counts()
     later = first.loc[~at_start]
     appear = pd.DataFrame({
@@ -126,7 +136,26 @@ def _first_appearances(trips: pd.DataFrame, start: pd.Timestamp, appear_lead: pd
     return initial, appear
 
 
-def _build_events(trips: pd.DataFrame, moves: pd.DataFrame, appear: pd.DataFrame) -> pd.DataFrame:
+def _retirements(trips: pd.DataFrame, end: pd.Timestamp, offset: pd.Timedelta,
+                 min_idle: pd.Timedelta = pd.Timedelta(days=1)) -> pd.DataFrame:
+    """Bikes whose last trip ends well before the period end left service (repair, storage).
+
+    Without this they would sit at their last station forever and inflate its inventory.
+    They are removed `offset` after their last docking.
+    """
+    last = trips.groupby("bike", sort=False).tail(1)
+    last = last[last["dock_at"] < end - min_idle]
+    return pd.DataFrame({
+        "station": last["to_station"].to_numpy(),
+        "ts": (last["dock_at"] + offset).to_numpy(),
+        "delta": -1,
+        "kind": KIND_RETIRE,
+        "move_id": -1,
+    })
+
+
+def _build_events(trips: pd.DataFrame, moves: pd.DataFrame, appear: pd.DataFrame,
+                  retire: pd.DataFrame | None = None) -> pd.DataFrame:
     move_ids = np.arange(len(moves))
     parts = [
         pd.DataFrame({"station": trips["from_station"], "ts": trips["pickup_at"], "delta": -1,
@@ -138,6 +167,7 @@ def _build_events(trips: pd.DataFrame, moves: pd.DataFrame, appear: pd.DataFrame
         pd.DataFrame({"station": moves["to_station"], "ts": moves["delivered_at"], "delta": 1,
                       "kind": KIND_DELIVERY, "move_id": move_ids}),
         appear,
+        retire if retire is not None else appear.iloc[:0],
     ]
     ev = pd.concat([x for x in parts if len(x)], ignore_index=True)
     ev["ts"] = pd.to_datetime(ev["ts"])
@@ -220,12 +250,14 @@ def reconstruct(cfg: dict, trips: pd.DataFrame | None = None) -> Inventory:
 
     offset_max = inv_cfg.get("move_offset_max_hours", 2)
     moves = extract_moves(trips, offset_max)
-    initial, appear = _first_appearances(trips, start, pd.Timedelta(hours=offset_max))
-    events = _build_events(trips, moves, appear)
+    offset = pd.Timedelta(hours=offset_max)
+    initial, appear = _first_appearances(trips, start, offset, capacity)
+    retire = _retirements(trips, end, offset)
+    events = _build_events(trips, moves, appear, retire)
 
     if inv_cfg.get("enforce_capacity", True):
         moves = _enforce_capacity(events, moves, initial, capacity)
-        events = _build_events(trips, moves, appear)
+        events = _build_events(trips, moves, appear, retire)
 
     events = events[(events["ts"] >= start) & (events["ts"] < end)].reset_index(drop=True)
     return Inventory(events=events, moves=moves, initial=initial, capacity=capacity, start=start, end=end)
@@ -266,7 +298,7 @@ def station_slots(events: pd.DataFrame, initial: pd.Series, capacity: pd.Series,
         ev[name] = (ev["kind"] == kind).astype(np.int32)
 
     g = ev.groupby(["station", "slot"])
-    out = g[["pickups", "returns", "removals", "deliveries", "appears", "min_empty", "min_full"]].sum()
+    out = g[list(KIND_COLUMNS.values()) + ["min_empty", "min_full"]].sum()
     out.insert(0, "inv_start", ev.loc[ev["kind"] == -1].set_index(["station", "slot"])["inv"])
     out.insert(1, "capacity", out.index.get_level_values("station").map(capacity))
     return out.reset_index()

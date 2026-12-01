@@ -181,24 +181,35 @@ class StationUDF:
         return float(d @ self.V[step] - shift_distribution(d, k) @ self.V[step])
 
     # ------------------------------------------------------------------ bounds
-    def bounds(self) -> tuple[np.ndarray, np.ndarray]:
-        """Lower and upper bounds on the UDF for every I0 (Raviv & Kolka eq. 4–5).
+    def bounds(self, refine: int = 1) -> tuple[np.ndarray, np.ndarray]:
+        """Raviv & Kolka's lower / upper approximations of the UDF (eq. 4–5), per I0.
 
-        Uses the min / max of the empty and full probabilities at the start and end of
-        each sub-step instead of the midpoint.
+        They use the min / max of the empty and full probabilities at the two ends of
+        each step. That only brackets the true value when those probabilities are
+        monotone within the step; they need not be (e.g. starting one bike below a
+        small capacity, P(full) can rise above its end-of-step value and fall back).
+        So these are bounds only in the limit of small steps: `refine` splits every
+        sub-step into that many pieces. Since `values` is already exact, this is a
+        diagnostic for the paper's method, not a guarantee.
         """
         C = self.capacity
+        h_dt = self.dt / refine
         Pi = np.eye(C + 1)
         lb = np.zeros(C + 1)
         ub = np.zeros(C + 1)
+        cache: dict[tuple[float, float], np.ndarray] = {}
         for k in range(self.n_steps):
-            Pn = Pi @ self._P[k]
             mu_t, lam_t = self.mu_step[k], self.lam_step[k]
-            e0, e1 = Pi[:, 0], Pn[:, 0]
-            f0, f1 = Pi[:, C], Pn[:, C]
-            lb += self.dt * (np.minimum(e0, e1) * mu_t * self.p + np.minimum(f0, f1) * lam_t * self.h)
-            ub += self.dt * (np.maximum(e0, e1) * mu_t * self.p + np.maximum(f0, f1) * lam_t * self.h)
-            Pi = Pn
+            if (lam_t, mu_t) not in cache:
+                cache[(lam_t, mu_t)] = expm(generator(C, lam_t, mu_t) * h_dt)
+            P_small = cache[(lam_t, mu_t)]
+            for _ in range(refine):
+                Pn = Pi @ P_small
+                e0, e1 = Pi[:, 0], Pn[:, 0]
+                f0, f1 = Pi[:, C], Pn[:, C]
+                lb += h_dt * (np.minimum(e0, e1) * mu_t * self.p + np.minimum(f0, f1) * lam_t * self.h)
+                ub += h_dt * (np.maximum(e0, e1) * mu_t * self.p + np.maximum(f0, f1) * lam_t * self.h)
+                Pi = Pn
         return lb, ub
 
 

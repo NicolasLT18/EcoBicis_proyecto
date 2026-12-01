@@ -67,3 +67,23 @@ def test_enforce_capacity_pulls_pending_removal_forward():
     ev = _build_events(trips, moves, pd.DataFrame(columns=["station", "ts", "delta", "kind", "move_id"]))
     fixed = _enforce_capacity(ev, moves, initial=pd.Series({1: 2}), capacity=pd.Series({1: 5, 2: 1, 3: 5}))
     assert fixed.iloc[0].removed_at == T("2026-09-01 08:40")
+
+
+def test_retired_bike_leaves_its_last_station():
+    from ecobicis_proyecto.inventory import _retirements
+    trips = trips_df([
+        (1, 1, 2, "2026-09-01 08:00", "2026-09-01 08:10"),   # never seen again
+        (2, 1, 2, "2026-09-05 08:00", "2026-09-05 08:10"),   # docked on the last day: stays
+    ])
+    r = _retirements(trips, end=T("2026-09-05 12:00"), offset=pd.Timedelta(hours=2))
+    assert len(r) == 1
+    assert (r.iloc[0].station, r.iloc[0].ts, r.iloc[0].delta) == (2, T("2026-09-01 10:10"), -1)
+
+
+def test_initial_stock_is_capped_at_capacity():
+    from ecobicis_proyecto.inventory import _first_appearances
+    trips = trips_df([(b, 7, 1, f"2026-09-01 0{b}:00", f"2026-09-01 0{b}:30") for b in range(5, 9)])
+    initial, appear = _first_appearances(trips, T("2026-09-01"), pd.Timedelta(hours=2),
+                                         capacity=pd.Series({7: 3}))
+    assert initial[7] == 3
+    assert len(appear) == 1 and appear.iloc[0].ts == T("2026-09-01 06:00")   # last bike: 08:00 − 2 h

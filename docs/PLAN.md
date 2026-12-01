@@ -56,7 +56,7 @@ El motor corre para las 676 estaciones; los resultados se presentan primero para
 ## Riesgos y decisiones abiertas
 
 - **Demanda censurada.** Cuando una estación está vacía no se observan las rentas que no ocurrieron. μ se estima solo con el tiempo en que la estación tenía bicis, y λ solo con el tiempo en que tenía lugares libres. La repetición de días reales agrega esa demanda no observada.
-- **271 por encima de su capacidad.** Aun adelantando los retiros de la operación, la reconstrucción deja 271 por encima de 74 puertos en ~55 % de los bloques de 18–20 h. Las bicis de más las rentan después los usuarios, no las mueve la operación. Esto sugiere un corral o personal de apoyo en Buenavista, o que la capacidad del GBFS no es la de septiembre–octubre. **Por confirmar.**
+- **Capacidad como límite duro.** No hay corral: una estación nunca tiene más bicis que puertos. La primera reconstrucción dejaba a 271 por encima de 74 en ~20 % de los bloques. Venía de dos errores que ya están corregidos: (1) las bicis cuyo último viaje termina semanas antes del fin del periodo (taller o bodega) se quedaban "estacionadas" para siempre, y ahora se retiran 2 h después de su último anclaje; (2) el inventario inicial no respetaba la capacidad. Ahora solo el 0.05 % de los bloques de todo el sistema queda por encima, y en 271 el exceso en hora pico es siempre de 1 bici.
 - **Hora exacta de los movimientos.** Solo se conoce una ventana. Registrar el feed GBFS `station_status` cada 5–15 min daría el inventario real para validar.
 - **Pocos días.** Solo septiembre y octubre: ~41 días hábiles útiles.
 
