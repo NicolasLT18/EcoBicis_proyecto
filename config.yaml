@@ -1,0 +1,86 @@
+# Ecobici rebalancing project: all tunable parameters live here.
+# Code reads this file through `ecobicis_proyecto.config.load_config()`.
+
+data:
+  trip_files:                      # relative to the repo root
+    - data/viajes_ecobici_092026.csv
+    - data/public_data_web_2026-10.csv
+  stations_file: data/estaciones_ecobici.csv
+  gbfs_file: data/gbfs_station_information_2026-11-27.json
+  start: "2026-09-01"
+  end: "2026-11-01"                # exclusive
+  timezone: America/Mexico_City
+  holidays: ["2026-09-16"]
+  # Station-days with at most this many events (pickups + returns) are treated as closed
+  closed_station_day_max_events: 2
+  # Demand-analysis duration filter (minutes); inventory reconstruction uses all trips
+  trip_duration_min: 1
+  trip_duration_max: 180
+
+time:
+  slot_minutes: 15                 # rate resolution (μ, λ are constant within a slot)
+  day_start_hour: 5                # operating day runs 05:00 → 01:00
+  day_length_hours: 20
+
+inventory:
+  # A bike docked at A whose next pickup is at B != A was moved by the operator.
+  # Default move time: halfway through the gap, at most this long after docking / before the next pickup.
+  move_offset_max_hours: 2
+  # Pull moves earlier so reconstructed inventory never exceeds capacity when a pending move exists
+  enforce_capacity: true
+
+udf:
+  penalty_lost_rental: 1.0         # p
+  penalty_lost_return: 1.0         # h
+  substep_minutes: 5               # integration step inside each 15-min rate slot (Raviv & Kolka §4)
+
+fleet:
+  vehicles: 49                     # "vehículos de balanceo" in the whole system
+  vehicle_capacity: 20             # bikes per vehicle
+  load_seconds_per_bike: 30        # assumption, to be confirmed
+  # Travel time = fixed overhead + distance / speed. Calibrated so a typical peak leg takes 30–45 min
+  travel_overhead_min: 10
+  speed_kmh_peak: 8
+  speed_kmh_offpeak: 16
+  peak_hours: [[7, 10], [14, 16], [17, 20]]
+  road_factor: 1.3                 # road distance / straight-line distance
+
+dispatch:
+  decision_interval_min: 30        # re-plan every 30 min, and whenever a vehicle becomes free
+  risk_horizon_hours: 2            # existing predictor's horizon, used as the candidate alarm
+  risk_threshold: 0.40
+  max_candidates_per_side: 30
+  max_pair_distance_km: 6
+  min_value: 0.5                   # dispatch only if expected lost trips saved exceed this
+
+study:
+  focus_cluster: [271, 266, 273, 548, 268, 547, 264, 176]   # Buenavista
+  train_end: "2026-10-01"          # September trains, October is held out
+  min_exposure_min: 60             # below this, a slot's censoring correction falls back to the plain mean
+  latent_demand_seed: 0
+
+reserve:
+  # Depot next to Buenavista (centre of study.focus_cluster) with unlimited storage.
+  stock: 40                        # bikes stored there at 05:00 (extra bikes)
+  stock_options: [0, 20, 40, 80]   # sizes tried with the base fleet
+
+experiments:
+  test_days: 10                    # first N held-out weekdays
+  fleet_sizes: [10, 20, 35, 49, 70]
+  workers: 4
+
+# Operating conditions for the robustness runs (applied to every policy alike)
+operating_scenarios:
+  base:        {vehicle_share: 1.0, vehicle_capacity: 20, travel_time_factor: 1.0,  load_seconds_per_bike: 30}
+  conservador: {vehicle_share: 0.8, vehicle_capacity: 16, travel_time_factor: 1.25, load_seconds_per_bike: 30}
+  pesimista:   {vehicle_share: 0.6, vehicle_capacity: 15, travel_time_factor: 1.25, load_seconds_per_bike: 45}
+traffic_factors: [0.75, 1.0, 1.25, 1.5]   # multiplier on vehicle travel times (base fleet)
+
+zones:
+  n_zones: 50                      # k-means zones for the cluster diagnostic
+  top: 12                          # zones (by station-level UDF) that get the full zone-as-one-station UDF
+  n_macro: 8                       # large zones for the vehicle-spread check
+  spread_days: 3                   # held-out days replayed for the vehicle-spread check
+  min_vehicles: 2                  # zonal dispatch: vehicles every macro zone keeps
+  block_hours: [10, 16, 21]        # zonal dispatch "bloques": re-allocate vehicles at these hours
+  zonal_fleets: [20, 35, 49, 70]   # fleet sizes for the zonal comparison (>= n_macro * min_vehicles)
