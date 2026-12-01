@@ -1,6 +1,8 @@
 # Redistribución de Ecobici con la UDF: resultados de la simulación
 
-**Cómo leer las cifras.** "Sin vehículos" es una simulación: la demanda real de octubre sin ningún camión moviendo bicis durante el día. No es la situación actual. Lo que sale de los datos actuales (la operación de hoy de Ecobici, con sus camiones) se marca como "datos actuales".
+**Cómo leer las cifras.** "Sin vehículos" es una simulación: la demanda real de octubre sin ningún camión moviendo bicis durante el día. No es la situación actual. Lo que sale de los datos actuales (la operación de hoy de Ecobici, incluidos los movimientos de bicis que hace) se marca como "datos actuales".
+
+**Vehículos.** No se conoce la flota real de Ecobici. Los 49 vehículos de 20 bicis, los tiempos de trayecto y los 30 s por bici son supuestos de la simulación.
 
 **Periodo.** Las tasas se entrenaron con septiembre de 2026. La prueba con vehículos usa los primeros 10 días hábiles de octubre y el posicionamiento nocturno usa los 22 días hábiles útiles. Cifras en viajes perdidos por día (rentas que no se pudieron hacer + devoluciones en estación llena), promedio de los días de prueba.
 
@@ -65,7 +67,7 @@ Se probó la propuesta del equipo: 8 zonas, al menos 2 vehículos por zona y el 
 
 - **Las tres variantes dan casi lo mismo y bajan ~1,000 viajes perdidos al día** frente al despacho UDF inicial (6,520 contra 7,540 con 49 vehículos).
 - **La mejora no viene de amarrar los vehículos a una zona, sino de mirar todas las zonas.** El despacho inicial solo veía las 30 estaciones más en riesgo de todo el sistema, y dejaba al Centro (20 % de la demanda) con 6 vehículos en promedio. Como control, se corrió el despacho sin zona fija por vehículo pero con la lista de alarmas por zona, y dio 6,305: 215 viajes menos que con zonas fijas.
-- **Recomendación:** usar la lista de alarmas por zona. Asignar cada vehículo a una zona es razonable si facilita la operación (los choferes conocen su zona), con un costo de ~3 %.
+- **Recomendación:** usar la lista de alarmas por zona. Asignar cada vehículo a una zona es razonable si facilita la operación, con un costo de ~3 %.
 
 ![Vehículos por zona a lo largo del día](figs/12_vehiculos_por_zona.png)
 
@@ -95,7 +97,7 @@ Se probó la propuesta del equipo: 8 zonas, al menos 2 vehículos por zona y el 
 
 ## 5. Comparación con la operación actual de Ecobici
 
-Los datos traen los viajes, no los movimientos de los camiones, y hay dos formas de estimar cuántos viajes pierde hoy la operación:
+Los datos traen los viajes, no los movimientos de bicis que hace la operación, y hay dos formas de estimar cuántos viajes pierde hoy la operación:
 
 1. **Directo de los datos: 6,958 al día.** Es la tasa de rentas × los minutos que la estación estuvo vacía según la reconstrucción, más las devoluciones × los minutos llena. Depende de dónde ubicamos cada movimiento dentro de su ventana de tiempo (`docs/PROBLEMAS.md`, 1.1).
 2. **Repitiendo sus movimientos en el simulador: 5,189 al día.** Esta cifra favorece a la operación real. Un movimiento solo se detecta porque, después, alguien rentó esa bici en la estación de destino. Además, la entrega se ubica a lo más 2 h antes de esa renta. O sea, la repetición "sabe" a dónde y cuándo iban a hacer falta las bicis.

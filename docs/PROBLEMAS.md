@@ -68,8 +68,8 @@ Un revisor automático encontró un caso (capacidad 5, tasas altas) en el que la
 
 | Dato | Valor usado | Fuente |
 |---|---|---|
-| Vehículos de balanceo | 49 | Información del equipo |
-| Bicis por vehículo | 20 | Información del equipo |
+| Vehículos de balanceo | 49 | Supuesto (no se conoce la flota real) |
+| Bicis por vehículo | 20 | Supuesto (no se conoce la flota real) |
 | Trayecto en hora pico | 30–45 min | Reporte de un conductor |
 | Carga y descarga | 30 s por bici | **Supuesto** |
 | Velocidad | 8 km/h en pico, 16 km/h fuera de pico, + 10 min fijos por trayecto; distancia en línea recta × 1.3 | **Supuesto** calibrado al punto anterior |

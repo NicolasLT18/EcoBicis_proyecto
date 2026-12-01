@@ -455,7 +455,7 @@ def plot_fleet_curves(res: pd.DataFrame, cfg: dict, path: Path):
             ax.axhline(ops[col].mean(), color="#222", linestyle=":", linewidth=1.8,
                        label="Operación real de Ecobici (sus movimientos, en el simulador)")
         ax.axvline(cfg["fleet"]["vehicles"], color=GRAY, linestyle="--", linewidth=1)
-        ax.annotate("Flota actual (49)", (cfg["fleet"]["vehicles"], ax.get_ylim()[1]),
+        ax.annotate(f"Escenario base ({cfg['fleet']['vehicles']})", (cfg["fleet"]["vehicles"], ax.get_ylim()[1]),
                     textcoords="offset points", xytext=(4, -14), fontsize=9, color="#555")
         ax.set(title=title, xlabel="Número de vehículos de balanceo (20 bicis c/u)",
                ylabel="Viajes perdidos por día")
