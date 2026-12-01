@@ -192,11 +192,16 @@ class UDFDispatch:
         lm = sim.cfg.load_min_per_bike
         pos, load = int(sim.v_pos[v]), int(sim.v_load[v])
         best = None                                  # (score, value, Job)
+
+        def room_now(B):
+            # a planned pickup has not freed docks yet: count only docks free now and after plans
+            return sim.cap[B] - max(proj[B], sim.inv[B])
+
         if load > 0:
             for B in sinks:
                 if home is not None and not dep[B] and zone_of[B] != home:
                     continue
-                free = load if dep[B] else int(min(load, sim.cap[B] - proj[B]))
+                free = load if dep[B] else int(min(load, room_now(B)))
                 if free <= 0 or sim.net.dist_km[pos, B] > self.max_km * 2:
                     continue
                 tB = sim.travel_min(pos, B) + free * lm
@@ -209,13 +214,13 @@ class UDFDispatch:
             near = [A for A in sources if sim.net.dist_km[pos, A] <= self.max_km]
             for A in near:
                 tA = sim.travel_min(pos, A)
-                stockA = int(proj[A])
+                stockA = int(min(proj[A], sim.inv[A]))
                 for B in sinks:
                     if B == A or (dep[A] and dep[B]) or sim.net.dist_km[A, B] > self.max_km:
                         continue
                     if home is not None and zone_of[A] != home and zone_of[B] != home:
                         continue
-                    freeB = 10**6 if dep[B] else int(sim.cap[B] - proj[B])
+                    freeB = 10**6 if dep[B] else int(room_now(B))
                     kmax = min(room, stockA, freeB)
                     if kmax <= 0:
                         continue
@@ -223,10 +228,10 @@ class UDFDispatch:
                     ks = ks[ks > 0]
                     tA_k = tA + ks * lm
                     tB_k = tA_k + sim.travel_min(A, B, sim.now + tA) + ks * lm
-                    # value at the arrival times (use the first k's times for the step lookup)
-                    gA = self._gain(A, stockA, step_now, float(tA_k[-1]), -ks)
-                    gB = self._gain(B, int(proj[B]), step_now, float(tB_k[-1]), ks)
-                    val = gA + gB
+                    # value of each k at its own arrival times
+                    val = np.array([self._gain(A, stockA, step_now, float(tA_k[j]), -ks[j:j + 1])[0]
+                                    + self._gain(B, int(proj[B]), step_now, float(tB_k[j]), ks[j:j + 1])[0]
+                                    for j in range(len(ks))])
                     score = val / np.maximum(tB_k, 1.0)
                     i = int(np.argmax(score))
                     if val[i] > self.min_value and (best is None or score[i] > best[0]):

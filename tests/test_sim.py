@@ -161,3 +161,44 @@ def test_zonal_blocks_reallocate_during_run():
     sim.run()
     assert len(plan.history) == 2
     assert plan.history[1][1].tolist() == [1, 3]   # after 07:00 zone 1 needs the vehicles
+
+
+def test_vehicle_at_full_station_does_not_loop_forever():
+    net = line_network((2, 10, 10))
+
+    class DropHere:
+        calls = 0
+
+        def decide(self, sim, vehicles):
+            self.calls += 1
+            assert self.calls < 1000
+            return {v: Job(drop=0) for v in vehicles if sim.v_load[v] > 0}
+
+    sim = Simulator(net, demand([]), initial=np.array([2, 0, 0]), policy=DropHere(), cfg=CFG,
+                    vehicle_start=np.array([0]))
+    sim.v_load[0] = 3                               # leftover bikes, station 0 is full
+    sim.run()
+    assert sim.v_load[0] == 3
+
+
+def test_udf_dispatch_values_each_load_at_its_own_arrival_time():
+    net = line_network((40, 10, 40))
+    n_slots = 20
+    quiet = np.zeros(n_slots)
+    udfs = [StationUDF(40, np.full(n_slots, 6.0), quiet, substep_minutes=5),
+            StationUDF(10, quiet, quiet, substep_minutes=5),
+            StationUDF(40, quiet, np.full(n_slots, 6.0), substep_minutes=5)]
+    policy = UDFDispatch(udfs, alarm_threshold=0.3, min_value=0.1)
+    seen = []
+    orig = policy._gain
+
+    def spy(s, state, step_now, offset_min, ks):
+        seen.append((s, round(offset_min, 3), tuple(np.atleast_1d(ks))))
+        return orig(s, state, step_now, offset_min, ks)
+
+    policy._gain = spy
+    sim = Simulator(net, demand([]), initial=np.array([38, 5, 2]), policy=policy, cfg=CFG,
+                    vehicle_start=np.array([1]))
+    policy.decide(sim, [0])
+    offsets_at_A = {ks: off for s, off, ks in seen if s == 0 and len(ks) == 1}
+    assert len(set(offsets_at_A.values())) > 1      # different k → different arrival time

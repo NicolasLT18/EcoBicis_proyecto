@@ -136,6 +136,38 @@ def _first_appearances(trips: pd.DataFrame, start: pd.Timestamp, appear_lead: pd
     return initial, appear
 
 
+def _docked_before(trips: pd.DataFrame, moves: pd.DataFrame, data_start: pd.Timestamp,
+                   offset: pd.Timedelta) -> pd.Series:
+    """Bikes first seen before `data_start` (stray old trips) that are docked at `data_start`.
+
+    `_first_appearances` only knows bikes whose first pickup is in the replay; without this,
+    such a bike's later pickups would drive its station below zero. A bike in a user's or
+    the operator's hands at `data_start` is left out: the in-period return / delivery adds it.
+    """
+    first_pick = trips.groupby("bike")["pickup_at"].transform("min")
+    pre = trips[(first_pick < data_start) & (trips["pickup_at"] < data_start)]
+    last = pre.groupby("bike", sort=False).tail(1)
+    last = last[last["dock_at"] < data_start]
+    if last.empty:
+        return pd.Series(dtype=int)
+    station = last.set_index("bike")["to_station"].astype(float)
+    mv = moves.set_index(["bike", "docked_at"])
+    key = pd.MultiIndex.from_arrays([last["bike"], last["dock_at"]])
+    found = key.isin(mv.index)
+    if found.any():
+        m = mv.loc[key[found]]
+        removed = (m["removed_at"] < data_start).to_numpy()
+        delivered = (m["delivered_at"] < data_start).to_numpy()
+        bikes = last["bike"].to_numpy()[found]
+        station.loc[bikes[removed & delivered]] = m["to_station"].to_numpy()[removed & delivered]
+        station.loc[bikes[removed & ~delivered]] = np.nan            # on a truck at data_start
+    # bikes with no later trip retire `offset` after their last docking
+    n_after = trips[trips["pickup_at"] >= data_start].groupby("bike").size()
+    retired = (~station.index.isin(n_after.index)) & (last.set_index("bike")["dock_at"] + offset < data_start)
+    station[retired] = np.nan
+    return station.dropna().astype(int).value_counts()
+
+
 def _retirements(trips: pd.DataFrame, end: pd.Timestamp, offset: pd.Timedelta,
                  min_idle: pd.Timedelta = pd.Timedelta(days=1)) -> pd.DataFrame:
     """Bikes whose last trip ends well before the period end left service (repair, storage).
@@ -257,6 +289,7 @@ def reconstruct(cfg: dict, trips: pd.DataFrame | None = None) -> Inventory:
     # choosing that start.
     data_start = min(start, trips["pickup_at"].quantile(0.001).normalize())
     initial, appear = _first_appearances(trips, data_start, offset, capacity)
+    initial = initial.add(_docked_before(trips, moves, data_start, offset), fill_value=0).astype(int)
     retire = _retirements(trips, end, offset)
 
     def in_period(ev):

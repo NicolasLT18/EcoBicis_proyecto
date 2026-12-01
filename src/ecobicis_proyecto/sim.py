@@ -196,9 +196,11 @@ class Simulator:
             elif kind == EV_VEH_DROP:
                 self._vehicle_drop(payload)
             elif kind == EV_VEH_FREE:
-                self.v_busy[payload] = False
-                self.v_job[payload] = None
-                self._decide([payload])
+                v, redecide = payload
+                self.v_busy[v] = False
+                self.v_job[v] = None
+                if redecide:
+                    self._decide([v])
             elif kind == EV_DECIDE:
                 self.v_track.append((t, self.v_pos.copy()))
                 self._decide([v for v in range(len(self.v_pos)) if not self.v_busy[v]])
@@ -311,7 +313,9 @@ class Simulator:
         self.inv[B] += put
         self.v_load[v] -= put
         self.bikes_moved += put
-        self._push(self.now + put * self.cfg.load_min_per_bike, EV_VEH_FREE, v)
+        # A job that delivered nothing (the station filled up meanwhile) waits for the next
+        # decision epoch: deciding again at once could repeat the same zero-time job forever.
+        self._push(self.now + put * self.cfg.load_min_per_bike, EV_VEH_FREE, (v, put > 0))
 
 
 # ---------------------------------------------------------------------------

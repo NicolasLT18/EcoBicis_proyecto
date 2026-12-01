@@ -253,7 +253,8 @@ def run_one(args) -> dict:
     return {"date": day, **sc, **m, "bikes_start": int(init[~net.is_depot].sum())}
 
 
-def run_grid(shared: dict, days, workers: int = 4, scenario_list: list[dict] | None = None) -> pd.DataFrame:
+def run_grid(shared: dict, days, workers: int = 4, scenario_list: list[dict] | None = None,
+             task_timeout_s: float = 1800) -> pd.DataFrame:
     global _SHARED
     _SHARED = shared
     scenario_list = scenario_list or scenarios(shared["cfg"])
@@ -264,7 +265,10 @@ def run_grid(shared: dict, days, workers: int = 4, scenario_list: list[dict] | N
     rows = []
     if workers > 1:
         with mp.get_context("fork").Pool(workers, maxtasksperchild=20) as pool:
-            for i, row in enumerate(pool.imap_unordered(run_one, tasks, chunksize=1), 1):
+            it = pool.imap_unordered(run_one, tasks, chunksize=1)
+            for i in range(1, len(tasks) + 1):
+                # a worker killed (e.g. out of memory) loses its task: fail instead of waiting forever
+                row = it.next(timeout=task_timeout_s)
                 rows.append(row)
                 if i % 10 == 0 or i == len(tasks):
                     print(f"   {i}/{len(tasks)} runs ({time.time() - t0:.0f} s)", flush=True)

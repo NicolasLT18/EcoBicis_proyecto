@@ -123,3 +123,17 @@ def test_held_out_weekdays_returns_timestamps():
     days = held_out_weekdays(slots, cfg)
     assert days == [T("2026-10-01"), T("2026-10-05")]
     assert all(isinstance(d, pd.Timestamp) for d in days)
+
+
+def test_bike_first_seen_before_replay_start_is_kept():
+    from ecobicis_proyecto.config import load_config
+    from ecobicis_proyecto.inventory import reconstruct
+    trips = trips_df([
+        (1, 1, 2, "2026-08-01 08:00", "2026-08-01 08:10"),   # stray old trip, before the replay start
+        (1, 2, 1, "2026-09-03 09:00", "2026-09-03 09:10"),   # rented from 2 inside the period
+    ] + [(b, 3, 3, "2026-09-01 07:00", "2026-09-01 07:05") for b in range(10, 2010)])  # bulk: data start
+    cfg = load_config()
+    cfg["data"]["start"], cfg["data"]["end"] = "2026-09-02", "2026-09-04"
+    inv = reconstruct(cfg, trips)
+    assert inv.initial.get(2, 0) == 1
+    assert (inv.slots(60)["inv_start"] >= 0).all()

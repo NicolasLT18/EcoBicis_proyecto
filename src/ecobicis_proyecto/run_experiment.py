@@ -142,13 +142,13 @@ def main(argv=None):
         run_static(cfg, args, inv, slots, rates, days, out_tables, out_figs)
     if args.stage in ("zones", "all"):
         run_zones(cfg, inv, slots, rates, trips, days, out_tables, out_figs)
-    if args.stage in ("spread", "all"):
-        run_spread(cfg, inv, slots, rates, trips, days, out_tables, out_figs)
-    if args.stage in ("zonal", "all"):
-        run_zonal(cfg, inv, slots, rates, trips, days, out_tables, out_figs)
     if args.stage in ("dispatch", "robustness", "all"):
         run_dispatch(cfg, inv, slots, rates, trips, days, out_tables, out_figs,
                      base=args.stage in ("dispatch", "all"), robustness=args.stage in ("robustness", "all"))
+    if args.stage in ("zonal", "all"):
+        run_zonal(cfg, inv, slots, rates, trips, days, out_tables, out_figs)
+    if args.stage in ("spread", "all"):
+        run_spread(cfg, inv, slots, rates, trips, days, out_tables, out_figs)
 
 
 def run_static(cfg, args, inv, slots, rates, days, out_tables, out_figs):
