@@ -51,7 +51,7 @@ def main():
 
     fleet = cfg["fleet"]["vehicles"]
     rows = [
-        ("Sin vehículos", pick(real, policy="sin_vehiculos")),
+        ("Sin vehículos (simulación)", pick(real, policy="sin_vehiculos")),
         ("Regla de umbral", pick(real, policy="umbral", fleet=fleet)),
         ("UDF inicial", pick(real, policy="udf", fleet=fleet, reserve=0)),
         ("UDF, vehículos por zona", pick(zon[zon["escenario"] == "base"], fleet=fleet, zonas="fijas")),

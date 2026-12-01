@@ -1,5 +1,7 @@
 # Redistribución de Ecobici con la UDF: resultados de la simulación
 
+**Cómo leer las cifras.** "Sin vehículos" es una simulación: la demanda real de octubre sin ningún camión moviendo bicis durante el día. No es la situación actual. Lo que sale de los datos actuales (la operación de hoy de Ecobici, con sus camiones) se marca como "datos actuales".
+
 **Periodo.** Las tasas se entrenaron con septiembre de 2026. La prueba con vehículos usa los primeros 10 días hábiles de octubre y el posicionamiento nocturno usa los 22 días hábiles útiles. Cifras en viajes perdidos por día (rentas que no se pudieron hacer + devoluciones en estación llena), promedio de los días de prueba.
 
 **Cómo se reproduce.** `uv run python -m ecobicis_proyecto.run_experiment --config config.yaml` (unos 45 min con 4 procesos). Las tablas quedan en `outputs/` y las figuras en `reporte/figs/`. Los problemas encontrados y las decisiones tomadas están en `docs/PROBLEMAS.md`.
@@ -8,15 +10,15 @@
 
 | Política (49 vehículos × 20 bicis) | Viajes perdidos / día | Buenavista |
 |---|---:|---:|
-| Sin vehículos durante el día | 14,122 | 1,882 |
+| Sin vehículos durante el día (simulación) | 14,122 | 1,882 |
 | Regla de umbral (20 % / 80 %) | 9,313 | 1,291 |
 | Despacho UDF (versión inicial) | 7,540 | 546 |
 | Despacho UDF con vehículos por zona | 6,520 | 445 |
 | **Despacho UDF con alarmas por zona** | **6,305** | 460 |
-| Operación real de Ecobici, estimada directo de los datos | 6,958 | 227 |
-| Operación real de Ecobici, sus movimientos repetidos en el simulador | 5,189 | 142 |
+| Datos actuales: operación de Ecobici, estimada directo | 6,958 | 227 |
+| Datos actuales: movimientos de Ecobici repetidos en el simulador | 5,189 | 142 |
 
-1. **El despacho UDF le gana claramente a la regla de umbral:** 32 % menos viajes perdidos con la misma flota (−3,000 al día) y 55 % menos que sin vehículos. La ventaja se mantiene en los escenarios conservador y pesimista y con tráfico más lento.
+1. **El despacho UDF le gana claramente a la regla de umbral:** 32 % menos viajes perdidos con la misma flota (−3,000 al día) y 55 % menos que la simulación sin vehículos. La ventaja se mantiene en los escenarios conservador y pesimista y con tráfico más lento.
 2. **Con 20 vehículos, el despacho UDF por zonas (7,623) pierde menos viajes que la regla de umbral con 49 (9,313).** Después de ~35 vehículos, cada vehículo extra salva poco: el límite pasa a ser el número de bicis, no los vehículos.
 3. **La reserva junto a Buenavista ayuda a Buenavista** (−20 % a −23 % ahí), pero casi no mueve el total del sistema con 49 vehículos. Con 20 bicis ya se obtiene casi todo el beneficio.
 4. **Contra la operación actual no podemos dar una cifra confiable.** Las dos formas de estimarla quedan una arriba y otra abajo de nuestra propuesta (6,958 y 5,189 contra 6,305). Ver la sección 5.
@@ -104,7 +106,7 @@ Nuestra propuesta (6,305) queda entre las dos. **Con estos datos no se puede afi
 
 ## 6. Posicionamiento nocturno
 
-Acomodar las bicis de noche según la UDF, con las mismas bicis que hay hoy, apenas cambia el resultado. Sin vehículos de día, se pierden 10,594 viajes contra 10,868 con el acomodo real. Con 49 vehículos de día, el acomodo UDF baja de 7,540 a 7,318. El problema de la mañana es cuántas bicis hay ancladas a las 5:00, no dónde están. Buenavista no se arregla de noche: la estación 271 pierde ~740 viajes al día aun en su nivel ideal, porque recibe muchas más bicis de las que salen.
+Acomodar las bicis de noche según la UDF, con las mismas bicis que hay hoy, apenas cambia el resultado. En la simulación sin vehículos de día, se pierden 10,594 viajes con el acomodo UDF contra 10,868 con el acomodo de los datos actuales. Con 49 vehículos de día, el acomodo UDF baja de 7,540 a 7,318. El problema de la mañana es cuántas bicis hay ancladas a las 5:00, no dónde están. Buenavista no se arregla de noche: la estación 271 pierde ~740 viajes al día aun en su nivel ideal, porque recibe muchas más bicis de las que salen.
 
 ## 7. Limitaciones principales
 
