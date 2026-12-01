@@ -45,13 +45,33 @@ Con trayectos de 30–45 min, un movimiento completo en hora pico toma de 1 h 20
 | 1 | Reorganizar el repo: `src/`, `config.yaml`, tests | Hecho |
 | 2 | Reconstrucción de inventario para todo el sistema en bloques de 15 min | Hecho (`inventory.py`) |
 | 3 | Motor UDF con tests (convexidad, cotas, Monte Carlo, casos límite) | Hecho (`udf.py`) |
-| 4 | Tasas μ (rentas) y λ (devoluciones) por estación y bloque de 15 min, corrigiendo la censura | Siguiente |
-| 5 | Primer resultado: niveles óptimos a las 5:00 vs. inventario real, repetición sin vehículos (Buenavista primero) | Pendiente |
-| 6 | Simulador con vehículos (49 × 20, trayectos por hora del día) | Pendiente |
+| 4 | Tasas μ (rentas) y λ (devoluciones) por estación y bloque de 15 min, corrigiendo la censura | Hecho (`rates.py`) |
+| 5 | Primer resultado: niveles óptimos a las 5:00 vs. inventario real, repetición sin vehículos (Buenavista primero) | Hecho (`static.py`, ver abajo) |
+| 6 | Simulador con vehículos (49 × 20, trayectos por hora del día) | Siguiente |
 | 7 | Políticas de despacho y experimentos (curvas vs. número de vehículos, reserva, tiempo de trayecto 20/30/45 min) | Pendiente |
 | 8 | Reporte en español | Pendiente |
 
 El motor corre para las 676 estaciones; los resultados se presentan primero para Buenavista (271, 266, 273, 548, 268, 547, 264, 176).
+
+## Resultados del paso 5: posicionamiento nocturno
+
+`uv run python -m ecobicis_proyecto.run_experiment --config config.yaml` (~5 min). Se entrena con septiembre y se prueba con los 22 días hábiles de octubre. Cada estación repite su día **sin vehículos durante el día**, con la demanda real más la demanda que no se vio cuando la estación estaba vacía o llena (~5,400 intentos por día en todo el sistema).
+
+| Nivel a las 5:00 | Bicis en estaciones | Viajes perdidos por día (sistema) | Buenavista |
+|---|---|---|---|
+| Real (reconstruido) | 4,547 | 10,868 | 1,459 |
+| UDF con las **mismas** bicis | 4,547 | 10,594 (−2.5 %) | 1,459 (igual) |
+| Todas a media capacidad | 8,527 | 10,604 | 1,582 |
+| UDF sin límite de bicis | 10,870 | 7,653 (−30 %) | 1,402 |
+
+Qué dice esto:
+
+1. **Repartir mejor las mismas bicis de noche ayuda poco** (−2.5 % en el sistema, nada en Buenavista). La operación actual ya deja las estaciones razonablemente bien a las 5:00.
+2. **Faltan bicis ancladas al amanecer.** El óptimo sin límite pide ~10,900 bicis en estaciones a las 5:00, más que toda la flota (~6,600). Con más bicis disponibles al amanecer se evitarían hasta ~3,200 viajes perdidos al día.
+3. **Buenavista no se arregla de noche.** Aun en su mejor nivel, 271 pierde ~740 devoluciones en la tarde (`reporte/figs/06_udf_estaciones.png`). Ahí solo ayudan los vehículos durante el día o una reserva. Es justo lo que medirá el simulador.
+4. **La corrección por censura importa donde más duele:** 271 recibe ~140 devoluciones por hora a las 18 h contra 119 observadas, y 268 tiene ~24 rentas a las 8 h contra 12.5 observadas (`reporte/figs/05_tasas_censura.png`).
+
+Advertencia: las bicis que la operación mueve de noche quedan "en el camión" en la reconstrucción (se estima que se entregan 2 h antes de su siguiente renta). Por eso las 4,547 bicis ancladas a las 5:00 probablemente están subestimadas. La comparación entre políticas es justa porque todas usan el mismo número de bicis.
 
 ## Riesgos y decisiones abiertas
 

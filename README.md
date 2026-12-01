@@ -10,6 +10,9 @@ Plan acordado: [`docs/PLAN.md`](docs/PLAN.md). Reporte técnico previo: [`report
 | `src/ecobicis_proyecto/data.py` | Carga y limpieza de viajes y estaciones (antes `datasetting.py`) |
 | `src/ecobicis_proyecto/inventory.py` | Reconstrucción del inventario por estación y movimientos de la operación |
 | `src/ecobicis_proyecto/udf.py` | Motor UDF (Raviv & Kolka 2013) |
+| `src/ecobicis_proyecto/rates.py` | Tasas de rentas y devoluciones corregidas por censura; interfaz `RateForecaster` |
+| `src/ecobicis_proyecto/static.py` | Niveles óptimos a las 5:00 y repetición de días sin vehículos |
+| `src/ecobicis_proyecto/run_experiment.py` | Reproduce todos los resultados |
 | `tests/` | Tests (`uv run pytest`) |
 | `datasetting.py` | Compatibilidad: los notebooks siguen usando `from datasetting import ...` |
 | `*.ipynb` | Exploración |
@@ -19,6 +22,7 @@ Plan acordado: [`docs/PLAN.md`](docs/PLAN.md). Reporte técnico previo: [`report
 ```bash
 uv sync
 uv run pytest
+uv run python -m ecobicis_proyecto.run_experiment --config config.yaml   # ~5 min; tablas en outputs/, figuras en reporte/figs/
 ```
 
 ```python

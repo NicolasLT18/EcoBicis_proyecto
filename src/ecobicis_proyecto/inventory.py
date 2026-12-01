@@ -253,13 +253,13 @@ def reconstruct(cfg: dict, trips: pd.DataFrame | None = None) -> Inventory:
     offset = pd.Timedelta(hours=offset_max)
     initial, appear = _first_appearances(trips, start, offset, capacity)
     retire = _retirements(trips, end, offset)
-    events = _build_events(trips, moves, appear, retire)
+    def in_period(ev):
+        return ev[(ev["ts"] >= start) & (ev["ts"] < end)].reset_index(drop=True)
 
+    events = in_period(_build_events(trips, moves, appear, retire))
     if inv_cfg.get("enforce_capacity", True):
         moves = _enforce_capacity(events, moves, initial, capacity)
-        events = _build_events(trips, moves, appear, retire)
-
-    events = events[(events["ts"] >= start) & (events["ts"] < end)].reset_index(drop=True)
+        events = in_period(_build_events(trips, moves, appear, retire))
     return Inventory(events=events, moves=moves, initial=initial, capacity=capacity, start=start, end=end)
 
 
@@ -292,8 +292,15 @@ def station_slots(events: pd.DataFrame, initial: pd.Series, capacity: pd.Series,
 
     ev["slot"] = ev["ts"].dt.floor(freq)
     ev["inv"] = inv
-    ev["min_empty"] = np.where(inv <= 0, dur, 0.0)
-    ev["min_full"] = np.where(inv >= cap, dur, 0.0)
+    # The reconstruction only estimates when operator moves happened. If the next user
+    # event after a stretch the reconstruction calls "empty" is a pickup (or after a
+    # "full" stretch is a return), the station evidently was not empty (full): a move
+    # happened earlier than estimated. Those stretches don't count as censored time.
+    real_kind = ev["kind"].where(ev["kind"].isin([KIND_PICKUP, KIND_RETURN]))
+    next_real = real_kind.groupby(ev["station"]).shift(-1)
+    next_real = next_real.groupby(ev["station"]).bfill().to_numpy()
+    ev["min_empty"] = np.where((inv <= 0) & (next_real != KIND_PICKUP), dur, 0.0)
+    ev["min_full"] = np.where((inv >= cap) & (next_real != KIND_RETURN), dur, 0.0)
     for kind, name in KIND_COLUMNS.items():
         ev[name] = (ev["kind"] == kind).astype(np.int32)
 

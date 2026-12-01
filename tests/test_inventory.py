@@ -87,3 +87,15 @@ def test_initial_stock_is_capped_at_capacity():
                                          capacity=pd.Series({7: 3}))
     assert initial[7] == 3
     assert len(appear) == 1 and appear.iloc[0].ts == T("2026-09-01 06:00")   # last bike: 08:00 − 2 h
+
+
+def test_empty_stretch_contradicted_by_pickup_is_not_censored():
+    # Reconstruction says station 1 is empty (no initial stock), but a user picks up there.
+    trips = trips_df([(1, 1, 2, "2026-09-01 08:30", "2026-09-01 08:40")])
+    ev = _build_events(trips, extract_moves(trips), pd.DataFrame(columns=["station", "ts", "delta", "kind", "move_id"]))
+    sl = station_slots(ev, pd.Series(dtype=int), pd.Series({1: 5, 2: 5}),
+                       T("2026-09-01 08:00"), T("2026-09-01 10:00"), 60)
+    s1 = sl[sl.station == 1].set_index("slot")
+    # 08:00–08:30 is contradicted by the pickup; 08:30–09:00 (after it) counts
+    assert s1.loc[T("2026-09-01 08:00"), "min_empty"] == pytest.approx(30)
+    assert s1.loc[T("2026-09-01 09:00"), "min_empty"] == pytest.approx(60)     # after it: genuinely empty

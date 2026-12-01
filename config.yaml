@@ -20,6 +20,7 @@ data:
 time:
   slot_minutes: 15                 # rate resolution (μ, λ are constant within a slot)
   day_start_hour: 5                # operating day runs 05:00 → 01:00
+  day_length_hours: 20
 
 inventory:
   # A bike docked at A whose next pickup is at B != A was moved by the operator.
@@ -53,3 +54,6 @@ dispatch:
 
 study:
   focus_cluster: [271, 266, 273, 548, 268, 547, 264, 176]   # Buenavista
+  train_end: "2026-10-01"          # September trains, October is held out
+  min_exposure_min: 60             # below this, a slot's censoring correction falls back to the plain mean
+  latent_demand_seed: 0
