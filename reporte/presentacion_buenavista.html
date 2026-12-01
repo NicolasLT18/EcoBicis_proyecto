@@ -171,11 +171,11 @@ section aside{display:none}
 <tr><td>Viajes de septiembre 2026</td><td>1,498,934 viajes: número de bici, estación y hora de salida, estación y hora de llegada, edad y género</td><td>Aprender cómo se comportan las estaciones</td></tr>
 <tr><td>Viajes de octubre 2026</td><td>1,599,384 viajes con las mismas columnas</td><td>Comprobar si lo aprendido funciona</td></tr>
 <tr><td>Catálogo de estaciones</td><td>677 estaciones: calles, colonia, alcaldía y coordenadas</td><td>Ubicar cada estación en el mapa</td></tr>
-<tr class="hl"><td>Feed GBFS de Ecobici</td><td>Número de anclajes de cada estación (de 31 a 75 en las 8 de Buenavista)</td><td>Saber cuándo una estación está llena</td></tr>
+<tr class="hl"><td>Feed GBFS de Ecobici</td><td>Número de anclajes de cada estación (de 31 a 75 en las 8 de Buenavista) y las bicis disponibles ahora, sin historia</td><td>Saber cuándo una estación está llena</td></tr>
 </table>
 <p class="small in" style="--i:1;translate:0 259px">GBFS es el formato estándar con el que los sistemas de bicicleta compartida publican sus estaciones. Usamos la versión del 27 de noviembre de 2026.</p>
 <div class="foot"><p>Ecobici Buenavista paso a paso</p><p class="pg"></p></div>
-<aside>Los cuatro archivos son públicos: cualquiera puede descargarlos. Los dos de viajes son los datos principales. El catálogo y el GBFS completan lo que les falta: el catálogo da la ubicación y el GBFS da la capacidad. Sin la capacidad no se puede decir si una estación está llena.</aside>
+<aside>Los cuatro archivos son públicos: cualquiera puede descargarlos. Los dos de viajes son los datos principales. El catálogo y el GBFS completan lo que les falta: el catálogo da la ubicación y el GBFS da la capacidad (y, solo en tiempo real, las bicis disponibles ahora). Sin la capacidad no se puede decir si una estación está llena.</aside>
 </section>
 
 <section id="porque-datos" class="alt">
@@ -184,13 +184,13 @@ section aside{display:none}
 <h2>¿Por qué estos datos y no otros?</h2>
 </div>
 <div class="cards" style="grid-template-columns:repeat(2,1fr)">
-<div class="card in" style="--i:0"><p class="num">¿Por qué viajes?</p><p class="txt">Es lo único que Ecobici publica de cada bici. Cada fila dice qué bici salió, de qué estación, a qué hora y a dónde llegó. Con eso se puede reconstruir casi todo lo demás.</p></div>
+<div class="card in" style="--i:0"><p class="num">¿Por qué viajes?</p><p class="txt">Es la única historia que Ecobici publica de cada bici. Cada fila dice qué bici salió, de qué estación, a qué hora y a dónde llegó. Con eso se puede reconstruir casi todo lo demás.</p></div>
 <div class="card in" style="--i:1"><p class="num">¿Por qué septiembre y octubre?</p><p class="txt">Son los dos meses más recientes. Uno sirve para aprender (septiembre) y el otro para comprobar (octubre), como estudiar con una guía y luego presentar un examen distinto.</p></div>
 <div class="card in" style="--i:2"><p class="num">¿Por qué la capacidad del GBFS?</p><p class="txt">40 bicis no dicen nada solas. En una estación de 74 anclajes es la mitad; en una de 39 ya está llena. Necesitamos dividir bicis entre anclajes.</p></div>
-<div class="card in" style="--i:3;border-color:#E1251B"><p class="num" style="color:#B81D15">¿Qué nos falta?</p><p class="txt">Ecobici no publica cuántas bicis hay en cada estación a cada hora. Es justo lo que queremos predecir, así que lo reconstruimos (paso 5).</p></div>
+<div class="card in" style="--i:3;border-color:#E1251B"><p class="num" style="color:#B81D15">¿Qué nos falta?</p><p class="txt">Ecobici muestra las bicis de cada estación solo en tiempo real y no guarda historia. Para septiembre y octubre ese dato no existe, así que lo reconstruimos con los viajes (paso 5).</p></div>
 </div>
 <div class="foot"><p>Ecobici Buenavista paso a paso</p><p class="pg"></p></div>
-<aside>La parte más importante de esta lámina es la última tarjeta. El dato que más nos importa, cuántas bicis hay en cada estación, no existe en los archivos públicos. Por eso una parte grande del trabajo fue reconstruirlo a partir de los viajes.</aside>
+<aside>La parte más importante de esta lámina es la última tarjeta. El dato que más nos importa, cuántas bicis hay en cada estación, existe solo en tiempo real: el feed GBFS de Ecobici lo muestra pero no guarda historia, y los archivos de septiembre y octubre solo traen viajes. Por eso una parte grande del trabajo fue reconstruirlo a partir de los viajes.</aside>
 </section>
 
 <section id="limpieza">
@@ -332,8 +332,8 @@ section aside{display:none}
 <tr class="hl"><td>548</td><td style="text-align:right">39</td><td style="text-align:right">2.º</td><td style="text-align:right">5.º · 58 bicis/día</td><td>Se llena cada tarde</td></tr>
 <tr><td>547</td><td style="text-align:right">31</td><td style="text-align:right">233.º</td><td style="text-align:right">12.º</td><td>Vecina de la 548</td></tr>
 <tr><td>176</td><td style="text-align:right">39</td><td style="text-align:right">493.º</td><td style="text-align:right">41.º</td><td>Vecina de la 273</td></tr>
-<tr><td>268</td><td style="text-align:right">69</td><td style="text-align:right">259.º</td><td style="text-align:right">178.º</td><td>Casi siempre vacía</td></tr>
-<tr><td>264</td><td style="text-align:right">71</td><td style="text-align:right">524.º</td><td style="text-align:right">19.º</td><td>Casi siempre vacía</td></tr>
+<tr><td>268</td><td style="text-align:right">69</td><td style="text-align:right">259.º</td><td style="text-align:right">178.º</td><td>Vacía muchas horas (por confirmar)</td></tr>
+<tr><td>264</td><td style="text-align:right">71</td><td style="text-align:right">524.º</td><td style="text-align:right">19.º</td><td>Vacía muchas horas (por confirmar)</td></tr>
 </table>
 <div class="why in" style="--i:1"><p class="k">¿Por qué?</p><p class="v">Incluimos las vecinas poco usadas porque ahí deja la bici la gente cuando la 271 está llena. Sin ellas no veríamos a dónde se va el desborde.</p></div>
 <div class="foot"><p>Ecobici Buenavista paso a paso</p><p class="pg"></p></div>
@@ -360,7 +360,7 @@ section aside{display:none}
 </div>
 </div>
 </div>
-<div class="why in" style="--i:6"><p class="k">¿Por qué?</p><p class="v">Ecobici no publica cuántas bicis hay en cada estación. Sin ese número no hay nada que predecir, así que lo reconstruimos con los viajes.</p></div>
+<div class="why in" style="--i:6"><p class="k">¿Por qué?</p><p class="v">Ecobici muestra las bicis de cada estación solo en tiempo real y no guarda historia. Para septiembre y octubre ese número no existe, así que lo reconstruimos con los viajes.</p></div>
 <div class="foot"><p>Ecobici Buenavista paso a paso</p><p class="pg"></p></div>
 <aside>Una forma de explicarlo: es como saber cuánta gente hay en un salón si tienes la lista de quién entra y quién sale por la puerta. Las horas con más bicis que anclajes pasan en la tarde en la 271 y la 266: llegan más bicis de las que caben y la cuadrilla las va sacando, pero no sabemos la hora exacta. Esas horas cuentan como Llena. Que nunca salgan bicis negativas es una buena señal de que la reconstrucción funciona.</aside>
 </section>
@@ -589,7 +589,7 @@ section aside{display:none}
 </div>
 <div class="why in" style="--i:3"><p class="k">¿Por qué?</p><p class="v">2 horas porque el camión necesita tiempo para llegar y porque ahí la cadena le gana a “se queda igual”. El 40% es una decisión nuestra: avisa por las estaciones Altas en la tarde y no por las Medias. Se puede ajustar.</p></div>
 <div class="foot"><p>Ecobici Buenavista paso a paso</p><p class="pg"></p></div>
-<aside>Los riesgos a 2 horas salen de multiplicar la tabla por sí misma: P por P. Es la regla de Chapman–Kolmogorov, pero se explica fácil: para llegar de Alta a Llena en dos horas hay varios caminos (Alta, Alta, Llena; Alta, Llena, Llena; etc.) y la multiplicación los suma todos. En la mañana casi todos los niveles cruzan el 40%, lo que dice que toda la zona necesita bicis a esa hora. Ojo: el valor exacto de Alta en la tarde es 40.2%, justo en el borde del umbral, así que la decisión de mandar o no es sensible a cualquier cambio pequeño. Las 3.7 horas son el tiempo promedio de primer paso: cuánto tarda, en promedio, en llegar a Llena por primera vez.</aside>
+<aside>Los riesgos a 2 horas salen de multiplicar la tabla por sí misma: P por P. Es la regla de Chapman–Kolmogorov, pero se explica fácil: para llegar de Alta a Llena en dos horas hay varios caminos (Alta, Alta, Llena; Alta, Llena, Llena; etc.) y la multiplicación los suma todos. En la mañana casi todos los niveles cruzan el 40%, lo que dice que toda la zona necesita bicis a esa hora. Ojo: el valor exacto de Alta en la tarde es 40.2%, justo en el borde del umbral, así que la decisión de mandar o no es sensible a cualquier cambio pequeño. Las 3.7 horas son el tiempo promedio de primer paso: cuánto tarda, en promedio, en llegar a Llena por primera vez. La regla solo necesita el nivel actual de cada estación, y el feed GBFS de Ecobici lo da cada 10 segundos, así que podría correr en vivo.</aside>
 </section>
 
 <section id="camion-ruta" class="alt">
@@ -617,7 +617,7 @@ section aside{display:none}
 <div class="why in" style="--i:5"><p class="k">¿Por qué?</p><p class="v">Una vuelta de 48 min cabe en el aviso de 2 horas y en las 3.7 h que tarda una estación Alta en llenarse. Al mediodía el camión se libera porque las estaciones no cambian.</p></div>
 <p class="small in" style="--i:6">Supuestos, no medidos: 20 bicis por camión y 48 minutos por vuelta (33 manejando 9.9 km y 15 en paradas). El horario y las paradas son el plan de la animación.</p>
 <div class="foot"><p>Ecobici Buenavista paso a paso</p><p class="pg"></p></div>
-<aside>La ruta se trazó sobre calles reales de OpenStreetMap. La 271 y la 266 están casi enfrente, pero los sentidos de las calles obligarían al camión a dar vuelta a la manzana, por eso conviene estacionarse una vez y mover bicis a pie. No incluimos la 264 ni la 268 como paradas: pasan vacías casi todo el día, pero son poco usadas y no sabemos si es falta de bicis o falta de demanda. Esta es la ruta que corre la animación.</aside>
+<aside>La ruta se trazó sobre calles reales de OpenStreetMap. La 271 y la 266 están casi enfrente, pero los sentidos de las calles obligarían al camión a dar vuelta a la manzana, por eso conviene estacionarse una vez y mover bicis a pie. No incluimos la 264 ni la 268 como paradas: la reconstrucción las muestra vacías muchas horas (por confirmar), pero son poco usadas y no sabemos si es falta de bicis o falta de demanda. Esta es la ruta que corre la animación.</aside>
 </section>
 
 <section id="cuantos">
@@ -653,7 +653,7 @@ section aside{display:none}
 <ul class="body" style="display:flex;flex-direction:column;gap:12px">
 <li>Las bicis por estación se reconstruyen, no se miden; la hora de cada movimiento del camión puede fallar por una hora.</li>
 <li>La capacidad es de noviembre, no exactamente de septiembre y octubre.</li>
-<li>Una sola tabla para las 8 estaciones trata igual a la 264, casi siempre vacía, y a la 271.</li>
+<li>Una sola tabla para las 8 estaciones trata igual a la 264 y a la 271, aunque su uso es muy distinto.</li>
 <li>Solo 19 días para aprender y 22 para probar.</li>
 <li>Quien no encuentra bici no deja registro: no vemos la demanda perdida.</li>
 </ul>
@@ -661,15 +661,15 @@ section aside{display:none}
 <div class="col grow in" style="--i:1;gap:20px">
 <h3>Siguientes pasos</h3>
 <ul class="body" style="display:flex;flex-direction:column;gap:12px">
-<li>Guardar cada 5–15 minutos cuántas bicis reporta el GBFS en cada estación, para tener conteos reales.</li>
+<li>Guardar cada 5 minutos las bicis que reporta el feed GBFS (el script gbfs_logger.py ya lo hace) y compararlas con la reconstrucción.</li>
 <li>Comprobar el grupo de 8 con un algoritmo de agrupamiento.</li>
 <li>Una tabla por tipo de estación y tasas por hora en vez de por bloque.</li>
-<li>Probar la regla del 40% en Buenavista con Ecobici.</li>
+<li>Probar con Ecobici la regla del 40%; el feed GBFS da el nivel actual cada 10 segundos, así que podría correr en vivo.</li>
 </ul>
 </div>
 </div>
 <div class="foot"><p>Ecobici Buenavista paso a paso</p><p class="pg"></p></div>
-<aside>El paso más valioso es el primero de la derecha: el feed GBFS de Ecobici también publica cuántas bicis hay en cada estación en este momento (station_status). Si se guarda cada pocos minutos, deja de hacer falta la reconstrucción y se resuelven varias dudas, por ejemplo si la 264 está vacía porque nadie la usa o porque no hay bicis que tomar.</aside>
+<aside>El paso más valioso es el primero de la derecha: el feed GBFS de Ecobici muestra cuántas bicis hay en cada estación en este momento (station_status, se actualiza cada 10 segundos), pero no guarda historia. El script gbfs_logger.py lo guarda cada 5 minutos; con unas semanas de datos y el archivo de viajes de noviembre se puede comparar la reconstrucción contra conteos medidos y resolver dudas como si la 264 está vacía porque nadie la usa o porque no hay bicis que tomar. Una lectura del 30 de noviembre a las 22:00 la mostró al 96%, mientras que la reconstrucción promedio da 16% a esa hora: una sola lectura no prueba nada, pero es lo primero que hay que revisar.</aside>
 </section>
 
 <section id="cierre" class="dark" style="justify-content:space-between">
@@ -835,7 +835,7 @@ section aside{display:none}
 </table>
 <p class="small">Bicis por hora de usuarios (sin camión). λ = devoluciones, μ = rentas, ρ = λ ÷ μ. h vaciar (mañana) y h llenar (tarde): aproximación de fluido desde 50% de ocupación, (C ÷ 2) ÷ |λ − μ|. Promedio de los 22 días hábiles útiles de octubre: mañana 6–11 h y tarde 16–21 h.</p>
 <div class="foot"><p>Ecobici Buenavista paso a paso · Apéndice</p><p class="pg"></p></div>
-<aside>En la mañana todas las estaciones tienen ρ menor que 1 y en la tarde todas mayor que 1: es la marea de Buenavista expresada en tasas. La 264 casi no tiene rentas en la mañana (2.7 por hora), tardaría 29 horas en vaciarse desde 50% y aun así pasa vacía: con estos datos no podemos saber si es poca demanda o falta de bicis. El cuaderno solo muestra la mañana y la tarde.</aside>
+<aside>En la mañana todas las estaciones tienen ρ menor que 1 y en la tarde todas mayor que 1: es la marea de Buenavista expresada en tasas. La 264 casi no tiene rentas en la mañana (2.7 por hora), tardaría 29 horas en vaciarse desde 50% y la reconstrucción la muestra vacía muchas horas (por confirmar): con estos datos no podemos saber si es poca demanda o falta de bicis. El cuaderno solo muestra la mañana y la tarde.</aside>
 </section>
 
 <section id="a-supuestos">
