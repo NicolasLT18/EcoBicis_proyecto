@@ -14,8 +14,8 @@
   - Buenavista empties in the morning, stays empty at midday and fills up in the evening.
   - Station **271 is Full in 68% of evening hours**.
   - In the evening, a station that is "High" has a **34% chance of being Full one hour later**.
-  - At 2–3 hours ahead the chain predicts the state about twice as well as "it will stay the same".
-  - On average the cluster produces about 1.3–1.6 newly critical stations per hour. That points to **one or two trucks dedicated to Buenavista** at peak times, out of the 49 units Ecobici runs city-wide.
+  - At 3 hours ahead the chain predicts the state up to twice as well as "it will stay the same" (morning 50% vs 23%, evening 38% vs 22%). At 2 hours the gain is smaller (45% vs 33% and 33% vs 28%), and at midday the chain does not beat "stay the same".
+  - On average the cluster produces about 1.3–1.6 newly critical stations per hour, and a truck loop can reach them in time. But the **volume** is much larger than a 20-bike truck can move: operations remove about 221 bikes in the peak hour (section 4.3). Visits and volume give different truck counts.
 
 ---
 
@@ -100,7 +100,7 @@ How good is the reconstruction?
 
 The daily pattern is very strong:
 - **Morning:** commuters ride out of Buenavista and the stations empty out. Some stations start the day Full, refilled overnight.
-- **11:00–15:00:** 60–70% of the stations are Empty.
+- **11:00–15:00:** about 55–60% of the stations are Empty.
 - **From 17:00:** commuters ride back to the train and the stations fill. At 19:00 half of them are Full.
 
 Because the dynamics change so much during the day, **one matrix is not enough**. I estimate one per block: morning (6–11 h), midday (11–16 h) and evening (16–21 h).
@@ -190,15 +190,12 @@ There are two kinds of problem stations:
 
 ### 4.3 A rough truck count (cluster only)
 
-The 49 Ecobici units serve the whole city, so this is only what Buenavista alone would ask for:
-- **Already critical:** about 3–4 of the 8 stations at any hour.
-- **Newly critical:** from the matrices, about **1.3–1.6 stations per hour** (morning 1.55, midday 1.22, evening 1.33). Each needs a truck visit.
+The 49 Ecobici units serve the whole city, so this is only what Buenavista alone would ask for. Counting visits and counting bikes give different answers:
 
-A truck that drives to a station, moves about 20 bikes and leaves takes on the order of 15–25 minutes, so it can make 2–4 visits per hour. That gives a rough sizing:
-- **1 dedicated truck** can keep up with the newly critical stations.
-- **A 2nd truck in the evening peak** would be needed to clear 271 and 266, which spend most of the evening Full.
+- **By visits (from the chain).** About 3–4 of the 8 stations are already critical at any hour, and about **1.3–1.6 stations per hour** become newly critical (morning 1.55, midday 1.22, evening 1.33). A loop from the cluster to the Reforma stops and back is about 9.9 km with 5 stops, roughly 48 minutes (33 driving plus 15 at stops). One truck therefore makes about 6 stop-visits per hour, enough to reach the at-risk stations in time.
+- **By volume (from the data).** At the evening peak (19:00) operations remove about 221 bikes per hour from the cluster. A truck that carries 20 bikes per 48-minute loop moves about 25 bikes per hour, so matching today's volume would take about **9 trucks**. Two trucks (the plan in the animation) move about 220 of the 932 bikes removed between 15:00 and 22:00.
 
-This is an order-of-magnitude estimate, not an optimisation. Truck capacity and travel time are assumptions, not measured values.
+The chain says when and where to go; the volume says how much has to be moved. Truck capacity (20 bikes), speed (18 km/h) and stop times (2–6 min) are assumptions, not measured values; this is an order-of-magnitude estimate, not an optimisation. Stations 271 and 266 spend most of the evening Full, so they are the first candidates for extra capacity.
 
 ---
 
@@ -216,7 +213,7 @@ This is an order-of-magnitude estimate, not an optimisation. Truck capacity and 
 1. Start logging GBFS `station_status` every 5–15 minutes. That gives real inventory and removes limitation 1.
 2. Fix the EDA assumptions in section 2.2: holiday, outage days, October closures, capacity, and how "Neto" is read.
 3. Fit one chain per station type: an "evening sink" chain for 271, 548 and 266, and a "chronically empty" chain for 264 and 268.
-4. Use the 2–3-hour Full/Empty risk from section 4.2 as a simple dispatch rule. For example, send a truck to any evening station that is High and still has a ≥ 40% chance of being Full within 2 hours.
+4. Use the 2–3-hour Full/Empty risk from section 4.2 as a simple dispatch rule. For example, send a truck to any evening station that is High and still has a ≥ 40% chance of being Full within 2 hours. (High → Full at 2 h is 40.2%, right at the threshold, so the rule is sensitive to small changes.)
 
 ---
 
