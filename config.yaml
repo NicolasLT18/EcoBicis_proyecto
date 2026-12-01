@@ -43,6 +43,7 @@ fleet:
   speed_kmh_peak: 8
   speed_kmh_offpeak: 16
   peak_hours: [[7, 10], [14, 16], [17, 20]]
+  road_factor: 1.3                 # road distance / straight-line distance
 
 dispatch:
   decision_interval_min: 30        # re-plan every 30 min, and whenever a vehicle becomes free
@@ -57,3 +58,29 @@ study:
   train_end: "2026-10-01"          # September trains, October is held out
   min_exposure_min: 60             # below this, a slot's censoring correction falls back to the plain mean
   latent_demand_seed: 0
+
+reserve:
+  # Depot next to Buenavista (centre of study.focus_cluster) with unlimited storage.
+  stock: 40                        # bikes stored there at 05:00 (extra bikes)
+  stock_options: [0, 20, 40, 80]   # sizes tried with the base fleet
+
+experiments:
+  test_days: 10                    # first N held-out weekdays
+  fleet_sizes: [10, 20, 35, 49, 70]
+  workers: 4
+
+# Operating conditions for the robustness runs (applied to every policy alike)
+operating_scenarios:
+  base:        {vehicle_share: 1.0, vehicle_capacity: 20, travel_time_factor: 1.0,  load_seconds_per_bike: 30}
+  conservador: {vehicle_share: 0.8, vehicle_capacity: 16, travel_time_factor: 1.25, load_seconds_per_bike: 30}
+  pesimista:   {vehicle_share: 0.6, vehicle_capacity: 15, travel_time_factor: 1.25, load_seconds_per_bike: 45}
+traffic_factors: [0.75, 1.0, 1.25, 1.5]   # multiplier on vehicle travel times (base fleet)
+
+zones:
+  n_zones: 50                      # k-means zones for the cluster diagnostic
+  top: 12                          # zones (by station-level UDF) that get the full zone-as-one-station UDF
+  n_macro: 8                       # large zones for the vehicle-spread check
+  spread_days: 3                   # held-out days replayed for the vehicle-spread check
+  min_vehicles: 2                  # zonal dispatch: vehicles every macro zone keeps
+  block_hours: [10, 16, 21]        # zonal dispatch "bloques": re-allocate vehicles at these hours
+  zonal_fleets: [20, 35, 49, 70]   # fleet sizes for the zonal comparison (>= n_macro * min_vehicles)

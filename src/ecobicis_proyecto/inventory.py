@@ -251,15 +251,26 @@ def reconstruct(cfg: dict, trips: pd.DataFrame | None = None) -> Inventory:
     offset_max = inv_cfg.get("move_offset_max_hours", 2)
     moves = extract_moves(trips, offset_max)
     offset = pd.Timedelta(hours=offset_max)
-    initial, appear = _first_appearances(trips, start, offset, capacity)
+    # Replay from the start of the data, not from the configured start, so bikes already
+    # in service before `start` are where they should be when the period begins. A few
+    # stray trips with very old pickups (e.g. bikes kept for months) are ignored when
+    # choosing that start.
+    data_start = min(start, trips["pickup_at"].quantile(0.001).normalize())
+    initial, appear = _first_appearances(trips, data_start, offset, capacity)
     retire = _retirements(trips, end, offset)
+
     def in_period(ev):
-        return ev[(ev["ts"] >= start) & (ev["ts"] < end)].reset_index(drop=True)
+        return ev[(ev["ts"] >= data_start) & (ev["ts"] < end)].reset_index(drop=True)
 
     events = in_period(_build_events(trips, moves, appear, retire))
     if inv_cfg.get("enforce_capacity", True):
         moves = _enforce_capacity(events, moves, initial, capacity)
         events = in_period(_build_events(trips, moves, appear, retire))
+    if data_start < start:
+        before = events["ts"] < start
+        carried = initial.add(events.loc[before].groupby("station")["delta"].sum(), fill_value=0)
+        initial = carried.clip(lower=0).astype(int)
+        events = events.loc[~before].reset_index(drop=True)
     return Inventory(events=events, moves=moves, initial=initial, capacity=capacity, start=start, end=end)
 
 

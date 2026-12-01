@@ -110,3 +110,13 @@ def test_endpoint_bounds_need_small_steps():
     assert (ub_coarse < u.values - 1e-6).any()
     lb, ub = u.bounds(refine=30)
     assert np.all(lb <= u.values + 1e-9) and np.all(u.values <= ub + 1e-9)
+
+
+def test_forward_and_gains_match_injection_gain():
+    u = make()
+    d = u.forward(6, 0, 12)
+    assert np.allclose(d[12], u.distribution(6, 12))
+    gains = u.gains_at(d[12], 12, np.array([-3, 0, 4]))
+    assert gains[1] == pytest.approx(0)
+    assert gains[0] == pytest.approx(u.injection_gain(6, 12, -3))
+    assert gains[2] == pytest.approx(u.injection_gain(6, 12, 4))

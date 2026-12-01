@@ -99,3 +99,27 @@ def test_empty_stretch_contradicted_by_pickup_is_not_censored():
     # 08:00–08:30 is contradicted by the pickup; 08:30–09:00 (after it) counts
     assert s1.loc[T("2026-09-01 08:00"), "min_empty"] == pytest.approx(30)
     assert s1.loc[T("2026-09-01 09:00"), "min_empty"] == pytest.approx(60)     # after it: genuinely empty
+
+
+def test_bikes_in_service_before_start_are_carried_in():
+    from ecobicis_proyecto.config import load_config
+    from ecobicis_proyecto.inventory import reconstruct
+    trips = trips_df([
+        (1, 1, 2, "2026-09-01 08:00", "2026-09-01 08:10"),   # docked at 2 before the period starts
+        (1, 2, 1, "2026-09-03 09:00", "2026-09-03 09:10"),   # rented from 2 inside the period
+    ] + [(b, 3, 3, "2026-09-01 07:00", "2026-09-01 07:05") for b in range(10, 2010)])  # bulk: data start
+    cfg = load_config()
+    cfg["data"]["start"], cfg["data"]["end"] = "2026-09-02", "2026-09-04"
+    inv = reconstruct(cfg, trips)
+    assert inv.initial.get(2, 0) == 1
+    sl = inv.slots(60)
+    assert (sl["inv_start"] >= 0).all()
+
+
+def test_held_out_weekdays_returns_timestamps():
+    from ecobicis_proyecto.run_experiment import held_out_weekdays
+    slots = pd.DataFrame({"date": pd.to_datetime(["2026-10-01", "2026-10-03", "2026-10-05", "2026-09-30"])})
+    cfg = {"study": {"train_end": "2026-10-01"}, "data": {"end": "2026-11-01", "holidays": []}}
+    days = held_out_weekdays(slots, cfg)
+    assert days == [T("2026-10-01"), T("2026-10-05")]
+    assert all(isinstance(d, pd.Timestamp) for d in days)

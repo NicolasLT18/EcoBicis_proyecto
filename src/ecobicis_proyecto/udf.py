@@ -164,6 +164,31 @@ class StationUDF:
             d = d @ self._P[k]
         return d
 
+    def forward(self, i0: int, start_step: int, n: int) -> np.ndarray:
+        """Distributions at steps start_step .. start_step + n given state i0 at start_step.
+
+        Steps past the horizon keep the last distribution. Shape (n + 1, C + 1).
+        """
+        out = np.empty((n + 1, self.capacity + 1))
+        d = np.zeros(self.capacity + 1)
+        d[int(i0)] = 1.0
+        out[0] = d
+        for j in range(n):
+            s = start_step + j
+            if s < self.n_steps:
+                d = d @ self._P[s]
+            out[j + 1] = d
+        return out
+
+    def gains_at(self, dist: np.ndarray, step: int, ks: np.ndarray) -> np.ndarray:
+        """Expected penalty saved by adding ks bikes (negative: removing) at `step`,
+        when the inventory distribution at that step is `dist`. Vectorised over ks."""
+        step = min(step, self.n_steps)
+        V = self.V[step]
+        idx = np.arange(self.capacity + 1)
+        shifted = V[np.clip(idx[None, :] + np.asarray(ks)[:, None], 0, self.capacity)]
+        return dist @ V - shifted @ dist
+
     # --------------------------------------------------------------- injection
     def value_with_injection(self, i0, step: int, k: int) -> float:
         """UDF when k bikes are added (k < 0: removed) at grid `step`.

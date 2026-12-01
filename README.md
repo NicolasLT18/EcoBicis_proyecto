@@ -12,6 +12,9 @@ Plan acordado: [`docs/PLAN.md`](docs/PLAN.md). Reporte técnico previo: [`report
 | `src/ecobicis_proyecto/udf.py` | Motor UDF (Raviv & Kolka 2013) |
 | `src/ecobicis_proyecto/rates.py` | Tasas de rentas y devoluciones corregidas por censura; interfaz `RateForecaster` |
 | `src/ecobicis_proyecto/static.py` | Niveles óptimos a las 5:00 y repetición de días sin vehículos |
+| `src/ecobicis_proyecto/sim.py` | Simulador de un día con vehículos de balanceo |
+| `src/ecobicis_proyecto/policies.py` | Políticas: sin vehículos, umbral, despacho UDF (con reserva opcional) |
+| `src/ecobicis_proyecto/experiments.py` | Experimentos de flota y reserva sobre días de octubre |
 | `src/ecobicis_proyecto/run_experiment.py` | Reproduce todos los resultados |
 | `tests/` | Tests (`uv run pytest`) |
 | `datasetting.py` | Compatibilidad: los notebooks siguen usando `from datasetting import ...` |
@@ -22,7 +25,8 @@ Plan acordado: [`docs/PLAN.md`](docs/PLAN.md). Reporte técnico previo: [`report
 ```bash
 uv sync
 uv run pytest
-uv run python -m ecobicis_proyecto.run_experiment --config config.yaml   # ~5 min; tablas en outputs/, figuras en reporte/figs/
+uv run python -m ecobicis_proyecto.run_experiment --config config.yaml   # ~20 min; tablas en outputs/, figuras en reporte/figs/
+# --stage static (solo posicionamiento nocturno) | --stage dispatch (solo simulador)
 ```
 
 ```python
