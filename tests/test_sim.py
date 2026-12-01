@@ -202,3 +202,15 @@ def test_udf_dispatch_values_each_load_at_its_own_arrival_time():
     policy.decide(sim, [0])
     offsets_at_A = {ks: off for s, off, ks in seen if s == 0 and len(ks) == 1}
     assert len(set(offsets_at_A.values())) > 1      # different k → different arrival time
+
+
+def test_external_moves_are_replayed():
+    import pandas as pd
+    net = line_network((10, 10, 10))
+    moves = pd.DataFrame({"t_remove": [10.0, 20.0], "from_node": [0, 1], "t_deliver": [40.0, 50.0],
+                          "to_node": [2, 2]})
+    sim = Simulator(net, demand([]), initial=np.array([1, 0, 0]), policy=NoVehicles(), cfg=CFG,
+                    external_moves=moves)
+    m = sim.run()
+    assert sim.inv.tolist() == [0, 0, 1]           # the second move finds station 1 empty
+    assert m["bikes_moved"] == 1

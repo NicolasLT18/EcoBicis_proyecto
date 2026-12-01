@@ -189,6 +189,17 @@ def run_dispatch(cfg, inv, slots, rates, trips, days, out_tables, out_figs, base
     current.to_csv(out_tables / "operacion_actual_estimada.csv")
     print("Current operation (estimated from data), per day:")
     print(current.mean().round(0).to_string())
+    base_file = out_tables / "despacho_resultados.csv"
+    if base:
+        res = E.run_grid(shared, days, cfg["experiments"].get("workers", 4))
+        res.to_csv(base_file, index=False)
+        keys = ["policy", "fleet", "reserve", "night"]
+        summary = res.groupby(keys)[["lost_total", "lost_rentals", "lost_returns", "lost_focus", "bikes_moved",
+                                     "vehicle_km", "min_empty", "min_full", "bikes_start"]].mean()
+        summary.round(1).to_csv(out_tables / "despacho_resumen.csv")
+        print(summary.round(0).to_string())
+        plot_fleet_curves(res, cfg, out_figs / "08_despacho_vehiculos.png")
+        plot_reserve(res, cfg, out_figs / "09_reserva_buenavista.png")
     if robustness:
         rob = E.run_grid(shared, days, cfg["experiments"].get("workers", 4), E.robustness_scenarios(cfg))
         rob.to_csv(out_tables / "despacho_robustez.csv", index=False)
@@ -197,18 +208,12 @@ def run_dispatch(cfg, inv, slots, rates, trips, days, out_tables, out_figs, base
         summ["leg_avg_min"] = summ["legs_min"] / summ["legs"].clip(lower=1)
         summ.round(1).to_csv(out_tables / "despacho_robustez_resumen.csv")
         print(summ.round(1).to_string())
-        plot_robustness(rob, current, cfg, out_figs / "10_escenarios_operacion.png")
-    if not base:
-        return
-    res = E.run_grid(shared, days, cfg["experiments"].get("workers", 4))
-    res.to_csv(out_tables / "despacho_resultados.csv", index=False)
-    keys = ["policy", "fleet", "reserve", "night"]
-    summary = res.groupby(keys)[["lost_total", "lost_rentals", "lost_returns", "lost_focus", "bikes_moved",
-                                 "vehicle_km", "min_empty", "min_full", "bikes_start"]].mean()
-    summary.round(1).to_csv(out_tables / "despacho_resumen.csv")
-    print(summary.round(0).to_string())
-    plot_fleet_curves(res, cfg, out_figs / "08_despacho_vehiculos.png")
-    plot_reserve(res, cfg, out_figs / "09_reserva_buenavista.png")
+        sim_real = None
+        if base_file.exists():
+            b = pd.read_csv(base_file)
+            if (b["policy"] == "operacion_real").any():
+                sim_real = float(b.loc[b["policy"] == "operacion_real", "lost_total"].mean())
+        plot_robustness(rob, current, cfg, out_figs / "10_escenarios_operacion.png", sim_real)
 
 
 def run_zonal(cfg, inv, slots, rates, trips, days, out_tables, out_figs):
@@ -218,6 +223,7 @@ def run_zonal(cfg, inv, slots, rates, trips, days, out_tables, out_figs):
     res = E.run_grid(shared, days, cfg["experiments"].get("workers", 4), E.zonal_scenarios(cfg))
     res.to_csv(out_tables / "despacho_zonas.csv", index=False)
     res["escenario"] = res.get("escenario", pd.Series(index=res.index, dtype=object)).fillna("base")
+    res["zonas"] = res["zonas"].fillna("")
     summ = res.groupby(["escenario", "fleet", "zonas"])[["lost_total", "lost_focus", "bikes_moved",
                                                            "vehicle_km"]].mean()
     summ.round(1).to_csv(out_tables / "despacho_zonas_resumen.csv")
@@ -231,7 +237,7 @@ def plot_zonal(res: pd.DataFrame, base: pd.DataFrame, cfg: dict, path: Path):
     free = base[(base["policy"] == "udf") & (base["reserve"] == 0) & (base["night"] == "real")]
     free = free.groupby("fleet")["lost_total"].mean()
     thr = base[(base["policy"] == "umbral") & (base["night"] == "real")].groupby("fleet")["lost_total"].mean()
-    z = res[res["escenario"] == "base"].groupby(["zonas", "fleet"])["lost_total"].mean()
+    z = res[(res["escenario"] == "base") & (res["zonas"] != "candidatos")].groupby(["zonas", "fleet"])["lost_total"].mean()
     fig, ax = plt.subplots(figsize=(8.5, 5))
     ax.plot(thr.index, thr.values, color=GRAY, marker="o", label="Regla de umbral")
     ax.plot(free.index, free.values, color=BLUE, marker="o", label="UDF libre")
@@ -241,9 +247,18 @@ def plot_zonal(res: pd.DataFrame, base: pd.DataFrame, cfg: dict, path: Path):
     for k, (c, m, lab) in styles.items():
         if k in z.index.get_level_values(0):
             ax.plot(z.loc[k].index, z.loc[k].values, color=c, marker=m, label=lab)
+    ctrl = res[(res["escenario"] == "base") & (res["zonas"] == "candidatos")].groupby("fleet")["lost_total"].mean()
+    if len(ctrl):
+        ax.plot(ctrl.index, ctrl.values, linestyle="none", marker="*", markersize=14, color="#1baf7a",
+                label="UDF libre con alarmas por zona (sin zona fija por vehículo)")
+    ops = base[base["policy"] == "operacion_real"]
+    if len(ops):
+        ax.axhline(ops["lost_total"].mean(), color="#222", linestyle=":", linewidth=1.8,
+                   label="Operación real de Ecobici (sus movimientos, en el simulador)")
+    ax.set_ylim(bottom=0)
     ax.set(xlabel="Vehículos de balanceo", ylabel="Viajes perdidos por día (promedio)",
            title="¿Conviene asignar los vehículos por zona?")
-    ax.legend(frameon=False, fontsize=9)
+    ax.legend(frameon=False, fontsize=9, loc="lower left")
     fig.tight_layout()
     fig.savefig(path, dpi=130, bbox_inches="tight")
     plt.close(fig)
@@ -365,7 +380,8 @@ def run_spread(cfg, inv, slots, rates, trips, days, out_tables, out_figs):
     plt.close(fig)
 
 
-def plot_robustness(rob: pd.DataFrame, current: pd.DataFrame, cfg: dict, path: Path):
+def plot_robustness(rob: pd.DataFrame, current: pd.DataFrame, cfg: dict, path: Path,
+                    sim_real: float | None = None):
     labels = {"umbral": "Regla de umbral", "udf": "Despacho UDF"}
     stock = cfg["reserve"]["stock"]
     ops = list(cfg["operating_scenarios"])
@@ -379,16 +395,19 @@ def plot_robustness(rob: pd.DataFrame, current: pd.DataFrame, cfg: dict, path: P
         sub = rob[(rob["policy"] == pol) & (rob["reserve"] == res_) & rob["escenario"].isin(ops)]
         m = sub.groupby("escenario")["lost_total"].mean().reindex(ops)
         ax.bar(x + (i - 1) * width, m, width=width * 0.92, color=color, label=lab)
-    ax.axhline(current["lost_total"].mean(), color=GRAY, linestyle="--", linewidth=1.5)
-    ax.annotate("Operación actual (estimada)", (x[-1] + 0.45, current["lost_total"].mean()),
-                textcoords="offset points", xytext=(0, 4), ha="right", fontsize=9, color="#555")
+    if sim_real is not None:
+        ax.axhline(sim_real, color="#222", linestyle=":", linewidth=1.8,
+                   label="Operación real (sus movimientos, en el simulador)")
+    ax.axhline(current["lost_total"].mean(), color=GRAY, linestyle="--", linewidth=1.5,
+               label="Operación real (estimada directo de los datos)")
     names = {k: f"{k.capitalize()}\n{int(round(cfg['fleet']['vehicles'] * v['vehicle_share']))} veh. × {v['vehicle_capacity']} bicis"
              for k, v in cfg["operating_scenarios"].items()}
     ax.set_xticks(x)
     ax.set_xticklabels([names[o] for o in ops])
     ax.set(ylabel="Viajes perdidos por día", title="Escenarios de operación")
     ax.grid(axis="x", visible=False)
-    ax.legend(frameon=False, fontsize=9, loc="upper left")
+    ax.set_ylim(0, ax.get_ylim()[1] * 1.3)
+    ax.legend(frameon=False, fontsize=9, loc="upper left", ncol=2)
 
     ax = axes[1]
     traf = rob[rob["escenario"].str.startswith("trafico_x")]
@@ -431,13 +450,17 @@ def plot_fleet_curves(res: pd.DataFrame, cfg: dict, path: Path):
             y = np.r_[ref, m.to_numpy()]
             ax.plot(x, y, color=color, marker="o", markersize=5, label=label)
             ax.fill_between(m.index, m - ci, m + ci, color=color, alpha=0.12, linewidth=0)
+        ops = real[real["policy"] == "operacion_real"]
+        if len(ops):
+            ax.axhline(ops[col].mean(), color="#222", linestyle=":", linewidth=1.8,
+                       label="Operación real de Ecobici (sus movimientos, en el simulador)")
         ax.axvline(cfg["fleet"]["vehicles"], color=GRAY, linestyle="--", linewidth=1)
         ax.annotate("Flota actual (49)", (cfg["fleet"]["vehicles"], ax.get_ylim()[1]),
                     textcoords="offset points", xytext=(4, -14), fontsize=9, color="#555")
         ax.set(title=title, xlabel="Número de vehículos de balanceo (20 bicis c/u)",
                ylabel="Viajes perdidos por día")
         ax.set_ylim(bottom=0)
-    axes[0].legend(loc="upper right", frameon=False, fontsize=9)
+    axes[0].legend(loc="lower left", frameon=False, fontsize=9)
     n_days = res["date"].nunique()
     fig.suptitle(f"Viajes perdidos según la flota ({n_days} días hábiles de octubre; banda: IC 95 %)",
                  x=0.01, ha="left")

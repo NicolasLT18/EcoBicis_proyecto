@@ -84,12 +84,41 @@ Por eso se corren escenarios conservador y pesimista (menos vehículos, cargas m
 - La alarma del despacho UDF usa la misma cadena de Markov (probabilidad de vaciarse o llenarse en 2 h). El modelo predictivo del equipo puede conectarse en su lugar.
 - La UDF valora cada movimiento hasta el fin del día de operación (1:00).
 - Un solo depósito de reserva, junto a Buenavista.
-- Los vehículos empiezan el día repartidos por la ciudad (centros de k-medias de las estaciones).
+- Los vehículos empiezan el día repartidos por la ciudad (centros de k-medias de las estaciones, con más vehículos donde hay más demanda). En el despacho por zonas, cada uno empieza dentro de su zona.
+- La alarma (qué estaciones están en riesgo) se recalcula cada 30 min, que es el periodo de decisión acordado. Un vehículo que se libera entre dos recálculos usa la última lista de alarmas, con los inventarios del momento.
 
-## 7. Errores encontrados por el revisor automático del PR
+## 7. Problemas del simulador y de cómputo
+
+### 7.1 Un vehículo se quedaba atorado en una estación llena
+**Problema.** La corrida con 70 vehículos no terminaba. Un vehículo traía 3 bicis sobrantes y estaba en una estación llena. La política veía lugar en esa estación porque contaba una recolección ya planeada que todavía no ocurría. Lo mandaba a descargar ahí, el trayecto duraba 0 min, no cabía ninguna bici, el vehículo quedaba libre y se repetía lo mismo sin que avanzara el reloj.
+**Solución.** (1) La política solo cuenta los lugares que ya están libres, no los que una recolección planeada va a liberar (y lo mismo para las bicis disponibles). (2) Si un vehículo no logra descargar nada, espera a la siguiente ronda de decisiones (máximo 30 min) en vez de decidir otra vez en ese mismo instante. Un test reproduce el caso.
+
+### 7.2 Memoria
+**Problema.** El despacho UDF guarda las distribuciones de probabilidad que ya calculó para no repetirlas. Guardaba las de todo el día, y cada proceso llegó a 6 GB. El sistema mató un proceso por falta de memoria y la corrida se quedó esperando para siempre.
+**Solución.** Solo se guardan las del paso de tiempo actual: las de pasos anteriores nunca se vuelven a usar. Además, los procesos se reinician cada 20 simulaciones, y si una simulación se pierde, la corrida falla en vez de colgarse.
+
+### 7.3 Riesgo de que los vehículos se amontonen en una zona
+**Problema.** Cada vehículo elige el mejor movimiento cerca de donde está, y ninguna regla reparte la flota por zonas. A lo largo del día podrían irse al centro y dejar la periferia sin cobertura.
+**Solución (propuesta del equipo).** Una variante del despacho UDF por zonas:
+- 8 zonas grandes. Cada una tiene al menos 2 vehículos y el resto se reparte según su necesidad.
+- La necesidad es la suma de la UDF de las estaciones de la zona con las bicis que tienen, o sea, los viajes que se perderían sin vehículos.
+- Cada viaje de un vehículo debe empezar o terminar en su zona, así que sí puede traer bicis de fuera.
+- Con "préstamo", un vehículo sin trabajo en su zona ayuda a la zona de al lado.
+- Con "bloques", el reparto se recalcula a las 10, 16 y 21 h con el inventario del momento.
+
+**Resultado.** Las tres variantes bajan ~1,000 viajes perdidos al día frente al despacho UDF inicial (6,520 contra 7,540 con 49 vehículos). Un control sin zona fija por vehículo, pero con la misma lista de alarmas por zona, da 6,305. O sea, el problema real era que la alarma solo veía las 30 estaciones más en riesgo de todo el sistema. Eso dejaba zonas enteras (el Centro, 20 % de la demanda) con pocos vehículos.
+
+### 7.4 La comparación con la operación actual no es directa
+**Problema.** No sabemos cuántos viajes pierde hoy Ecobici. La estimación directa (rentas × minutos vacía + devoluciones × minutos llena) da 6,958 al día. Repetir en el simulador los movimientos que reconstruimos da 5,189.
+**Por qué difieren.** La repetición favorece a la operación real. Un movimiento solo se detecta porque después alguien rentó esa bici en el destino, y la entrega se ubica como máximo 2 h antes de esa renta. Es decir, los movimientos repetidos "saben" a dónde y cuándo hará falta la bici. La estimación directa depende de en qué momento de su ventana ubicamos cada movimiento.
+**Decisión.** Reportar las dos cifras y decir que la propuesta (6,305) queda entre ellas. Para cerrar la comparación hace falta el inventario real (`station_status`) o una prueba piloto.
+
+## 8. Errores encontrados por el revisor automático del PR
 
 | Hallazgo | Estado |
 |---|---|
 | Las cotas del artículo pueden fallar con pasos grandes (4.2) | Corregido y documentado |
 | Fechas como `numpy.datetime64` al elegir los días de prueba | Corregido (se convierten a `Timestamp`) y con test |
 | Las bicis en servicio antes de la fecha de inicio desaparecían si el inicio se movía | Corregido: la reconstrucción arranca desde el inicio de los datos; con test |
+| Las bicis vistas por primera vez antes del arranque de la reconstrucción (viajes viejos sueltos) no contaban en el inventario inicial | Corregido: se ubican donde estaban ancladas en ese momento; con test |
+| El despacho valoraba todas las cargas (5, 10, 15 o 20 bicis) a la hora de llegada de la carga más grande | Corregido: cada carga se valora a su propia hora de llegada; con test |

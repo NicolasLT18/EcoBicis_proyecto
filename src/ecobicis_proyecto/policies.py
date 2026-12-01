@@ -168,7 +168,7 @@ class UDFDispatch:
             return {}
         jobs = {}
         for v in sorted(vehicles):
-            home = None if self.zones is None else int(self.zones.vehicle_zone[v])
+            home = None if self.zones is None or not self.zones.restrict else int(self.zones.vehicle_zone[v])
             best = self._best_job(sim, v, home, sources, sinks, proj, step_now)
             if best is None and home is not None and self.zones.lend:
                 best = self._best_job(sim, v, None, sources, sinks, proj, step_now)   # help next door
@@ -266,10 +266,12 @@ class ZonePlan:
 
     def __init__(self, zone_of: np.ndarray, n_zones: int, n_vehicles: int, minimum: int = 2,
                  lend: bool = False, block_hours: list[float] | None = None, day_start_hour: float = 5,
-                 per_zone_candidates: int = 8, centres: np.ndarray | None = None):
+                 per_zone_candidates: int = 8, centres: np.ndarray | None = None, restrict: bool = True):
+        """`restrict=False` keeps only the per-zone candidate lists (a control: no home zones)."""
         self.zone_of = np.asarray(zone_of)
         self.n_zones, self.n_vehicles, self.minimum = n_zones, n_vehicles, minimum
         self.lend = lend
+        self.restrict = restrict
         self.blocks = [60 * (h - day_start_hour) for h in (block_hours or [])]
         self.per_zone_candidates = per_zone_candidates
         self.centres = centres

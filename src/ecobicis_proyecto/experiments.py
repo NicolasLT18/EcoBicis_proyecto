@@ -46,6 +46,23 @@ def initial_inventory(net: S.Network, slots_day: pd.DataFrame, moves: pd.DataFra
     return np.minimum(init, net.capacity)
 
 
+def real_moves_for_day(net: S.Network, moves: pd.DataFrame, t5: pd.Timestamp, horizon_min: float) -> pd.DataFrame:
+    """The operator's reconstructed moves that start during the operating day, in minutes from 05:00.
+
+    Moves already under way at 05:00 are in the initial inventory (see `initial_inventory`).
+    """
+    pos = {sid: i for i, sid in enumerate(net.ids)}
+    end = t5 + pd.Timedelta(minutes=horizon_min)
+    m = moves[(moves["removed_at"] >= t5) & (moves["removed_at"] < end)
+              & moves["from_station"].isin(pos) & moves["to_station"].isin(pos)]
+    return pd.DataFrame({
+        "t_remove": (m["removed_at"] - t5).dt.total_seconds().to_numpy() / 60,
+        "from_node": m["from_station"].map(pos).to_numpy(),
+        "t_deliver": (m["delivered_at"] - t5).dt.total_seconds().to_numpy() / 60,
+        "to_node": m["to_station"].map(pos).to_numpy(),
+    }).sort_values("t_remove", ignore_index=True)
+
+
 def latent_rentals_for_day(slots_day: pd.DataFrame, rates: pd.DataFrame, slot_min: int,
                            rng: np.random.Generator) -> pd.DataFrame:
     day_type = slots_day["day_type"].iloc[0]
@@ -92,7 +109,8 @@ def prepare(cfg: dict, inv, slots: pd.DataFrame, rates: pd.DataFrame, trips: pd.
         dem = S.build_demand(trips, net, day, t["day_start_hour"], n_slots * t["slot_minutes"], lat, rng)
         init = initial_inventory(net, sd, inv.moves, t5)
         night = allocate_budget(levels.loc[net.ids], int(init.sum())).to_numpy()
-        day_data[day] = {"demand": dem, "initial": init, "initial_udf": night}
+        real = real_moves_for_day(net, inv.moves, t5, n_slots * t["slot_minutes"])
+        day_data[day] = {"demand": dem, "initial": init, "initial_udf": night, "real_moves": real}
         print(f"   day {day:%Y-%m-%d} prepared ({time.time() - t0:.0f} s)", flush=True)
 
     scfg = S.SimConfig.from_config(cfg)
@@ -127,7 +145,8 @@ def scenarios(cfg: dict) -> list[dict]:
     e = cfg["experiments"]
     base = cfg["fleet"]["vehicles"]
     stock = cfg["reserve"]["stock"]
-    out = [{"policy": "sin_vehiculos", "fleet": 0, "reserve": 0, "night": "real"}]
+    out = [{"policy": "sin_vehiculos", "fleet": 0, "reserve": 0, "night": "real"},
+           {"policy": "operacion_real", "fleet": 0, "reserve": 0, "night": "real"}]
     for n in e["fleet_sizes"]:
         out.append({"policy": "umbral", "fleet": n, "reserve": 0, "night": "real"})
         out.append({"policy": "udf", "fleet": n, "reserve": 0, "night": "real"})
@@ -167,6 +186,9 @@ def zonal_scenarios(cfg: dict) -> list[dict]:
     for n in zc["zonal_fleets"]:
         for z in ("fijas", "prestamo", "bloques"):
             out.append({"policy": "udf", "fleet": n, "reserve": 0, "night": "real", "zonas": z})
+    # control: per-zone candidate lists but no home zones (is the gain the rule or the wider scan?)
+    out.append({"policy": "udf", "fleet": cfg["fleet"]["vehicles"], "reserve": 0, "night": "real",
+                "zonas": "candidatos"})
     sc = cfg["operating_scenarios"]["conservador"]
     fleet = int(round(cfg["fleet"]["vehicles"] * sc["vehicle_share"]))
     common = {"fleet": fleet, "reserve": 0, "night": "real", "escenario": "conservador",
@@ -210,7 +232,7 @@ def make_sim(day, sc: dict, sh: dict | None = None) -> S.Simulator:
     init = dd["initial_udf"] if sc["night"] == "udf" else dd["initial"]
     if use_res:
         init = np.append(init, sc["reserve"])
-    if sc["policy"] == "sin_vehiculos":
+    if sc["policy"] in ("sin_vehiculos", "operacion_real"):
         pol = P.NoVehicles()
     elif sc["policy"] == "umbral":
         pol = P.ThresholdPolicy(max_km=d["max_pair_distance_km"])
@@ -224,7 +246,8 @@ def make_sim(day, sc: dict, sh: dict | None = None) -> S.Simulator:
             plan = P.ZonePlan(zone_of, int(labels.max()) + 1, sc["fleet"], minimum=zc.get("min_vehicles", 2),
                               lend=sc["zonas"] in ("prestamo", "bloques"),
                               block_hours=zc.get("block_hours") if sc["zonas"] == "bloques" else None,
-                              day_start_hour=cfg["time"]["day_start_hour"])
+                              day_start_hour=cfg["time"]["day_start_hour"],
+                              restrict=sc["zonas"] != "candidatos")
             plan.initial(udfs, init)
         pol = P.UDFDispatch(udfs, alarm_horizon_min=d["risk_horizon_hours"] * 60,
                             alarm_threshold=d["risk_threshold"], max_candidates=d["max_candidates_per_side"],
@@ -237,7 +260,8 @@ def make_sim(day, sc: dict, sh: dict | None = None) -> S.Simulator:
     starts = sh["starts"][: sc["fleet"]]
     if sc["policy"] == "udf" and sc.get("zonas"):
         starts = zone_starts(net, plan.vehicle_zone, plan.zone_of, sh["demand_weights"])
-    return S.Simulator(net, dd["demand"], init, pol, scfg, starts)
+    ext = dd["real_moves"] if sc["policy"] == "operacion_real" else None
+    return S.Simulator(net, dd["demand"], init, pol, scfg, starts, external_moves=ext)
 
 
 def run_one(args) -> dict:

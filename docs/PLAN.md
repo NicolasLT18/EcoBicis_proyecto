@@ -47,9 +47,9 @@ Con trayectos de 30–45 min, un movimiento completo en hora pico toma de 1 h 20
 | 3 | Motor UDF con tests (convexidad, cotas, Monte Carlo, casos límite) | Hecho (`udf.py`) |
 | 4 | Tasas μ (rentas) y λ (devoluciones) por estación y bloque de 15 min, corrigiendo la censura | Hecho (`rates.py`) |
 | 5 | Primer resultado: niveles óptimos a las 5:00 vs. inventario real, repetición sin vehículos (Buenavista primero) | Hecho (`static.py`, ver abajo) |
-| 6 | Simulador con vehículos (49 × 20, trayectos por hora del día) | Siguiente |
-| 7 | Políticas de despacho y experimentos (curvas vs. número de vehículos, reserva, tiempo de trayecto 20/30/45 min) | Pendiente |
-| 8 | Reporte en español | Pendiente |
+| 6 | Simulador con vehículos (49 × 20, trayectos por hora del día) | Hecho (`sim.py`) |
+| 7 | Políticas de despacho y experimentos: flota, reserva, escenarios de operación, tráfico, despacho por zonas, operación real repetida | Hecho (`policies.py`, `experiments.py`, `clusters.py`) |
+| 8 | Reporte en español | Hecho: `reporte/REPORTE_SIMULACION.md` |
 
 El motor corre para las 676 estaciones; los resultados se presentan primero para Buenavista (271, 266, 273, 548, 268, 547, 264, 176).
 
@@ -72,6 +72,10 @@ Qué dice esto:
 4. **La corrección por censura importa donde más duele:** 271 recibe ~140 devoluciones por hora a las 18 h contra 119 observadas, y 268 tiene ~24 rentas a las 8 h contra 12.5 observadas (`reporte/figs/05_tasas_censura.png`).
 
 Advertencia: las bicis que la operación mueve de noche quedan "en el camión" en la reconstrucción (se estima que se entregan 2 h antes de su siguiente renta). Por eso las 4,547 bicis ancladas a las 5:00 probablemente están subestimadas. La comparación entre políticas es justa porque todas usan el mismo número de bicis.
+
+## Resultados con vehículos (pasos 6 y 7)
+
+Ver `reporte/REPORTE_SIMULACION.md`. En corto, con 49 vehículos, viajes perdidos por día: sin vehículos 14,122, regla de umbral 9,313, despacho UDF con alarmas por zona 6,305. La operación actual queda entre 5,189 y 6,958 según cómo se estime, así que todavía no se puede comparar con ella sin el inventario real (`station_status`) o un piloto.
 
 ## Riesgos y decisiones abiertas
 

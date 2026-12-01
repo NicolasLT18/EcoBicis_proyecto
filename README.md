@@ -1,6 +1,6 @@
 # Ecobici: redistribución con modelos de inventario
 
-Plan acordado: [`docs/PLAN.md`](docs/PLAN.md). Reporte técnico previo: [`reporte/REPORTE_TECNICO.md`](reporte/REPORTE_TECNICO.md).
+Plan acordado: [`docs/PLAN.md`](docs/PLAN.md). **Resultados de la simulación: [`reporte/REPORTE_SIMULACION.md`](reporte/REPORTE_SIMULACION.md).** Problemas encontrados y decisiones: [`docs/PROBLEMAS.md`](docs/PROBLEMAS.md). Reporte técnico previo: [`reporte/REPORTE_TECNICO.md`](reporte/REPORTE_TECNICO.md).
 
 ## Estructura
 
@@ -13,7 +13,7 @@ Plan acordado: [`docs/PLAN.md`](docs/PLAN.md). Reporte técnico previo: [`report
 | `src/ecobicis_proyecto/rates.py` | Tasas de rentas y devoluciones corregidas por censura; interfaz `RateForecaster` |
 | `src/ecobicis_proyecto/static.py` | Niveles óptimos a las 5:00 y repetición de días sin vehículos |
 | `src/ecobicis_proyecto/sim.py` | Simulador de un día con vehículos de balanceo |
-| `src/ecobicis_proyecto/policies.py` | Políticas: sin vehículos, umbral, despacho UDF (con reserva opcional) |
+| `src/ecobicis_proyecto/policies.py` | Políticas: sin vehículos, umbral, despacho UDF (con reserva y alarmas / vehículos por zona opcionales) |
 | `src/ecobicis_proyecto/experiments.py` | Experimentos de flota y reserva sobre días de octubre |
 | `src/ecobicis_proyecto/run_experiment.py` | Reproduce todos los resultados |
 | `tests/` | Tests (`uv run pytest`) |
@@ -25,8 +25,8 @@ Plan acordado: [`docs/PLAN.md`](docs/PLAN.md). Reporte técnico previo: [`report
 ```bash
 uv sync
 uv run pytest
-uv run python -m ecobicis_proyecto.run_experiment --config config.yaml   # ~20 min; tablas en outputs/, figuras en reporte/figs/
-# --stage static (solo posicionamiento nocturno) | --stage dispatch (solo simulador)
+uv run python -m ecobicis_proyecto.run_experiment --config config.yaml   # ~45 min con 4 procesos; tablas en outputs/, figuras en reporte/figs/
+# --stage static | zones | dispatch | robustness | zonal | spread  para correr una sola parte
 ```
 
 ```python

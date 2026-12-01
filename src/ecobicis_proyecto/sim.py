@@ -30,7 +30,7 @@ import pandas as pd
 from .data import haversine_km
 
 # event types (ordering at equal times: vehicle actions, then users, then decisions)
-EV_VEH_PICKUP, EV_VEH_DROP, EV_VEH_FREE, EV_RENT, EV_RETURN, EV_DECIDE = range(6)
+EV_VEH_PICKUP, EV_VEH_DROP, EV_VEH_FREE, EV_RENT, EV_RETURN, EV_DECIDE, EV_EXT_REMOVE, EV_EXT_DELIVER = range(8)
 
 
 @dataclass
@@ -104,7 +104,11 @@ class SimConfig:
 
 class Simulator:
     def __init__(self, net: Network, demand: DayDemand, initial: np.ndarray, policy,
-                 cfg: SimConfig, vehicle_start: np.ndarray | None = None):
+                 cfg: SimConfig, vehicle_start: np.ndarray | None = None,
+                 external_moves: pd.DataFrame | None = None):
+        """`external_moves`: bike moves replayed as they happened (columns t_remove, from_node,
+        t_deliver, to_node, in minutes from the day start), e.g. the operator's real moves."""
+        self.external_moves = external_moves
         self.net, self.demand, self.policy, self.cfg = net, demand, policy, cfg
         self.inv = np.asarray(initial, dtype=np.int64).copy()
         self.initial = self.inv.copy()
@@ -182,6 +186,13 @@ class Simulator:
             self._push(t, EV_DECIDE, None)
             t += self.cfg.decision_interval_min
 
+        if self.external_moves is not None and len(self.external_moves):
+            em = self.external_moves
+            self._ext_taken = np.zeros(len(em), dtype=bool)
+            for j, t_rm in enumerate(em["t_remove"].to_numpy()):
+                if t_rm < self.cfg.horizon_min:
+                    self._push(float(t_rm), EV_EXT_REMOVE, j)
+
         while self._heap:
             t, kind, _, payload = heapq.heappop(self._heap)
             if t >= self.cfg.horizon_min:
@@ -201,6 +212,10 @@ class Simulator:
                 self.v_job[v] = None
                 if redecide:
                     self._decide([v])
+            elif kind == EV_EXT_REMOVE:
+                self._ext_remove(payload)
+            elif kind == EV_EXT_DELIVER:
+                self._ext_deliver(payload)
             elif kind == EV_DECIDE:
                 self.v_track.append((t, self.v_pos.copy()))
                 self._decide([v for v in range(len(self.v_pos)) if not self.v_busy[v]])
@@ -226,6 +241,24 @@ class Simulator:
         }
 
     # ------------------------------------------------------------------ users
+    def _ext_remove(self, j):
+        em = self.external_moves
+        s = int(em["from_node"].iat[j])
+        if self.inv[s] <= 0:                          # nothing to take in this replay
+            return
+        self._touch(s)
+        self.inv[s] -= 1
+        self.bikes_moved += 1
+        self._push(float(em["t_deliver"].iat[j]), EV_EXT_DELIVER, j)
+
+    def _ext_deliver(self, j):
+        s = int(self.external_moves["to_node"].iat[j])
+        for s2 in self.net.nearest[s]:                # full: leave it at the nearest station with room
+            if self.inv[s2] < self.cap[s2]:
+                self._touch(s2)
+                self.inv[s2] += 1
+                return
+
     def _rent(self, j):
         s = int(self.demand.origin[j])
         if self.inv[s] <= 0:
