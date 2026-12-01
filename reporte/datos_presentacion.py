@@ -22,24 +22,15 @@ DEST = REPO_ROOT / "reporte" / "datos_presentacion"
 FOCUS_STATION = 271                    # censoring example
 
 
-def mean_ci(df: pd.DataFrame, by: list[str], col: str = "lost_total") -> pd.DataFrame:
-    g = df.groupby(by)[col]
-    out = g.agg(["mean", "std", "count"]).reset_index()
-    half = 1.96 * out["std"] / np.sqrt(out["count"])
-    return out.assign(low=out["mean"] - half, high=out["mean"] + half).drop(columns=["std", "count"])
-
-
 def main():
     cfg = load_config(str(REPO_ROOT / "config.yaml"))
     DEST.mkdir(parents=True, exist_ok=True)
-    stock = cfg["reserve"]["stock"]
     t = cfg["time"]
 
     base = pd.read_csv(OUT / "despacho_resultados.csv")
     zon = pd.read_csv(OUT / "despacho_zonas.csv")
     zon["zonas"] = zon["zonas"].fillna("")
     zon["escenario"] = zon["escenario"].fillna("base")
-    rob = pd.read_csv(OUT / "despacho_robustez.csv")
     cur = pd.read_csv(OUT / "operacion_actual_estimada.csv")
     real = base[base["night"] == "real"]
 
@@ -50,15 +41,14 @@ def main():
         return df[m]
 
     fleet = cfg["fleet"]["vehicles"]
-    rows = [
-        ("Sin vehículos (simulación)", pick(real, policy="sin_vehiculos")),
-        ("Regla de umbral", pick(real, policy="umbral", fleet=fleet)),
-        ("UDF inicial", pick(real, policy="udf", fleet=fleet, reserve=0)),
-        ("UDF, vehículos por zona", pick(zon[zon["escenario"] == "base"], fleet=fleet, zonas="fijas")),
-        ("UDF, alarmas por zona", pick(zon[zon["escenario"] == "base"], fleet=fleet, zonas="candidatos")),
-    ]
-    pol = pd.DataFrame([{"politica": n, "sistema": d["lost_total"].mean(), "buenavista": d["lost_focus"].mean()}
-                        for n, d in rows])
+    # Three policies only, all at the base fleet: no vehicles, threshold rule and the best model
+    # (UDF dispatch with per-zone alarm lists, "candidatos").
+    best_49 = pick(zon[zon["escenario"] == "base"], fleet=fleet, zonas="candidatos")
+    rows = [("Sin vehículos (simulación)", pick(real, policy="sin_vehiculos")),
+            ("Regla de umbral", pick(real, policy="umbral", fleet=fleet)),
+            ("Despacho UDF", best_49)]
+    pol = pd.DataFrame([{"politica": n, "sistema": d["lost_total"].mean(), "buenavista": d["lost_focus"].mean(),
+                         "dias": len(d)} for n, d in rows])
     pol.to_csv(DEST / "politicas_49.csv", index=False)
     ops = pick(real, policy="operacion_real")
     pd.DataFrame([
@@ -67,46 +57,9 @@ def main():
          "buenavista": ops["lost_focus"].mean()},
     ]).to_csv(DEST / "operacion_actual.csv", index=False)
 
-    none = pick(real, policy="sin_vehiculos")["lost_total"].mean()
-    curves = [mean_ci(pick(real, policy="umbral"), ["fleet"]).assign(politica="Regla de umbral"),
-              mean_ci(pick(real, policy="udf", reserve=0), ["fleet"]).assign(politica="UDF inicial"),
-              mean_ci(pick(zon[zon["escenario"] == "base"], zonas="fijas"), ["fleet"]).assign(politica="UDF por zonas")]
-    fl = pd.concat(curves, ignore_index=True).rename(columns={"fleet": "vehiculos", "mean": "perdidos"})
-    fl = pd.concat([fl, pd.DataFrame([{"vehiculos": 0, "perdidos": none, "low": none, "high": none,
-                                       "politica": p} for p in fl["politica"].unique()])], ignore_index=True)
-    fl.sort_values(["politica", "vehiculos"]).to_csv(DEST / "flota.csv", index=False)
-
-    ops_rob = rob[rob["escenario"].isin(cfg["operating_scenarios"]) & (rob["reserve"] == 0)]
-    esc = ops_rob.groupby(["escenario", "policy"])["lost_total"].mean().reset_index()
-    zc = zon[(zon["escenario"] == "conservador") & (zon["zonas"] == "bloques")]
-    extra = [{"escenario": "base", "policy": "udf_zonas",
-              "lost_total": pick(zon[zon["escenario"] == "base"], fleet=fleet, zonas="fijas")["lost_total"].mean()},
-             {"escenario": "conservador", "policy": "udf_zonas", "lost_total": zc["lost_total"].mean()}]
-    esc = pd.concat([esc, pd.DataFrame(extra)], ignore_index=True)
-    names = {k: f"{k.capitalize()}\n{int(round(fleet * v['vehicle_share']))} veh. × {v['vehicle_capacity']} bicis"
-             for k, v in cfg["operating_scenarios"].items()}
-    esc["etiqueta"] = esc["escenario"].map(names)
-    esc.to_csv(DEST / "escenarios.csv", index=False)
-
-    traf = rob[rob["escenario"].str.startswith("trafico_x")].copy()
-    traf["factor"] = traf["escenario"].str.replace("trafico_x", "").astype(float)
-    tr = traf.groupby(["factor", "policy"]).agg(perdidos=("lost_total", "mean"), legs_min=("legs_min", "sum"),
-                                               legs=("legs", "sum")).reset_index()
-    tr["trayecto_min"] = tr["legs_min"] / tr["legs"]
-    tr.drop(columns=["legs_min", "legs"]).to_csv(DEST / "trafico.csv", index=False)
-
-    res = pick(real, policy="udf", fleet=fleet).groupby("reserve")[["lost_total", "lost_focus"]].mean()
-    res.reset_index().rename(columns={"reserve": "bicis", "lost_total": "sistema", "lost_focus": "buenavista"}) \
-        .to_csv(DEST / "reserva.csv", index=False)
-
-    vz = pd.read_csv(OUT / "vehiculos_por_zona.csv")
-    vz[["zona", "demanda_pct", "perdidos_sin_vehiculos_pct", "vehiculos_prom_udf", "vehiculos_prom_udf_zonas"]] \
-        .to_csv(DEST / "vehiculos_por_zona.csv", index=False)
-
-    dz = pd.read_csv(OUT / "diagnostico_zonas.csv").dropna(subset=["udf_zone"])
-    dz["es_buenavista"] = dz["estacion_principal"].isin(cfg["study"]["focus_cluster"])
-    dz[["nombre", "stations", "udf_stations", "udf_zone", "share_unfixable", "es_buenavista"]] \
-        .sort_values("udf_zone", ascending=False).to_csv(DEST / "diagnostico_zonas.csv", index=False)
+    # tables of the charts dropped when the presentation was cut to the three policies at 49 vehicles
+    for old in ("flota", "escenarios", "trafico", "reserva", "vehiculos_por_zona", "diagnostico_zonas"):
+        (DEST / f"{old}.csv").unlink(missing_ok=True)
 
     night = pd.read_csv(OUT / "reposicion_nocturna_sistema.csv")
     nd = night.groupby(["date", "policy"])[["i0", "lost_total"]].sum().groupby("policy").mean()
