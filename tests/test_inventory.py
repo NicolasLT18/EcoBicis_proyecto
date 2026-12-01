@@ -1,0 +1,69 @@
+import pandas as pd
+import pytest
+
+from ecobicis_proyecto.inventory import (
+    _build_events, _enforce_capacity, extract_moves, station_slots,
+)
+
+T = pd.Timestamp
+
+
+def trips_df(rows):
+    df = pd.DataFrame(rows, columns=["bike", "from_station", "to_station", "pickup_at", "dock_at"])
+    df["pickup_at"] = pd.to_datetime(df["pickup_at"])
+    df["dock_at"] = pd.to_datetime(df["dock_at"])
+    return df.sort_values(["bike", "pickup_at"], ignore_index=True)
+
+
+TRIPS = trips_df([
+    # bike 1 stays at station 2 between trips
+    (1, 1, 2, "2026-09-01 08:00", "2026-09-01 08:20"),
+    (1, 2, 1, "2026-09-01 09:00", "2026-09-01 09:20"),
+    # bike 2 docks at 2, next pickup at 3 -> operator move
+    (2, 1, 2, "2026-09-01 08:00", "2026-09-01 08:10"),
+    (2, 3, 1, "2026-09-01 12:00", "2026-09-01 12:15"),
+])
+
+
+def test_extract_moves_finds_operator_move_and_caps_offset():
+    m = extract_moves(TRIPS, offset_max_hours=1)
+    assert len(m) == 1
+    row = m.iloc[0]
+    assert (row.bike, row.from_station, row.to_station) == (2, 2, 3)
+    assert row.removed_at == T("2026-09-01 09:10")     # docked 08:10 + 1 h cap
+    assert row.delivered_at == T("2026-09-01 11:00")   # next pickup 12:00 − 1 h cap
+    assert row.gap_min == pytest.approx(230)
+
+
+def test_slots_track_inventory_and_empty_minutes():
+    moves = extract_moves(TRIPS, offset_max_hours=1)
+    ev = _build_events(TRIPS, moves, pd.DataFrame(columns=["station", "ts", "delta", "kind", "move_id"]))
+    initial = pd.Series({1: 2})                      # both bikes start at station 1
+    capacity = pd.Series({1: 5, 2: 5, 3: 5})
+    sl = station_slots(ev, initial, capacity, T("2026-09-01 07:00"), T("2026-09-01 13:00"), 60)
+    s2 = sl[sl.station == 2].set_index("slot")
+    assert s2.loc[T("2026-09-01 08:00"), "returns"] == 2
+    assert s2.loc[T("2026-09-01 09:00"), "inv_start"] == 2
+    assert s2.loc[T("2026-09-01 10:00"), "inv_start"] == 0     # one rented 09:00, one removed 09:10
+    assert s2.loc[T("2026-09-01 09:00"), "removals"] == 1
+    s1 = sl[sl.station == 1].set_index("slot")
+    assert s1.loc[T("2026-09-01 07:00"), "min_empty"] == 0
+    # both bikes leave at 08:00, bike 1 returns at 09:20
+    assert s1.loc[T("2026-09-01 08:00"), "min_empty"] == pytest.approx(60)
+    assert s1.loc[T("2026-09-01 09:00"), "min_empty"] == pytest.approx(20)
+    s3 = sl[sl.station == 3].set_index("slot")
+    assert s3.loc[T("2026-09-01 11:00"), "deliveries"] == 1
+
+
+def test_enforce_capacity_pulls_pending_removal_forward():
+    trips = trips_df([
+        (1, 1, 2, "2026-09-01 08:00", "2026-09-01 08:10"),   # will be moved from 2 to 3
+        (1, 3, 1, "2026-09-01 14:00", "2026-09-01 14:10"),
+        (2, 1, 2, "2026-09-01 08:30", "2026-09-01 08:40"),   # fills station 2 beyond capacity 1
+        (2, 2, 1, "2026-09-01 15:00", "2026-09-01 15:10"),
+    ])
+    moves = extract_moves(trips, offset_max_hours=2)
+    assert moves.iloc[0].removed_at == T("2026-09-01 10:10")
+    ev = _build_events(trips, moves, pd.DataFrame(columns=["station", "ts", "delta", "kind", "move_id"]))
+    fixed = _enforce_capacity(ev, moves, initial=pd.Series({1: 2}), capacity=pd.Series({1: 5, 2: 1, 3: 5}))
+    assert fixed.iloc[0].removed_at == T("2026-09-01 08:40")
