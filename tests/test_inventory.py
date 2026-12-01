@@ -137,3 +137,16 @@ def test_bike_first_seen_before_replay_start_is_kept():
     inv = reconstruct(cfg, trips)
     assert inv.initial.get(2, 0) == 1
     assert (inv.slots(60)["inv_start"] >= 0).all()
+
+
+def test_overlapping_trips_deliver_before_next_pickup():
+    trips = trips_df([
+        (1, 1, 2, "2026-09-01 08:00", "2026-09-01 08:30"),
+        (1, 3, 1, "2026-09-01 08:20", "2026-09-01 08:40"),   # clock noise: starts before the last ends
+    ])
+    m = extract_moves(trips)
+    assert len(m) == 1
+    assert m.iloc[0].delivered_at < T("2026-09-01 08:20")
+    ev = _build_events(trips, m, pd.DataFrame(columns=["station", "ts", "delta", "kind", "move_id"]))
+    at3 = ev[ev["station"] == 3]["delta"].cumsum()
+    assert (at3 >= 0).all()

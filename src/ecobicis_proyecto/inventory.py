@@ -101,7 +101,9 @@ def extract_moves(trips: pd.DataFrame, offset_max_hours: float = 2.0) -> pd.Data
     offset = (gap / 2).clip(upper=pd.Timedelta(hours=offset_max_hours))
     m["gap_min"] = gap.dt.total_seconds() / 60
     m["removed_at"] = m["docked_at"] + offset
-    m["delivered_at"] = m["next_pickup_at"] - offset
+    # Deliver strictly before the next pickup: with overlapping trips (gap 0) the delivery
+    # would otherwise tie with the pickup, and pickups are applied first at equal times.
+    m["delivered_at"] = m["next_pickup_at"] - offset.clip(lower=pd.Timedelta(seconds=1))
     return m
 
 
